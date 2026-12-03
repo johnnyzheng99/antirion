@@ -12,6 +12,21 @@ import {
   isEndpoint,
   type Endpoint,
 } from './endpoints';
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_TOTAL_BYTES,
+  attachmentsBytes,
+  audioFormat,
+  base64Bytes,
+  dataUrl,
+  fallbackAttachmentName,
+  formatBytes,
+  kindOf,
+  newAttachmentId,
+  parseDataUrl,
+  type Attachment,
+  type AttachmentKind,
+} from './attachments';
 
 export type { Endpoint };
 export { ENDPOINTS, endpointAllowsStream, endpointOfPath, endpointUsesChatForm, isEndpoint };
@@ -24,6 +39,13 @@ export type Role = 'user' | 'assistant';
 export interface Turn {
   role: Role;
   text: string;
+  /** Files sent inline with the message, as base64 parts. */
+  attachments: Attachment[];
+}
+
+/** A blank turn. */
+export function newTurn(role: Role): Turn {
+  return { role, text: '', attachments: [] };
 }
 
 /** The form: what the composer edits. Numbers are kept as typed ('' when unset). */
@@ -66,7 +88,7 @@ export function emptyComposer(endpoint: Endpoint = 'chat_completions', model = '
     endpoint,
     model,
     system: '',
-    turns: [{ role: 'user', text: '' }],
+    turns: [newTurn('user')],
     input: '',
     speechInput: '',
     voice: 'alloy',
@@ -182,8 +204,181 @@ export function composerErrors(c: Composer): Partial<Record<keyof Composer, stri
     errors.maxTokens = 'Enter a whole number of tokens.';
   if (c.endpoint === 'messages' && !c.maxTokens.trim()) errors.maxTokens = 'Messages needs a maximum.';
   if (lines(c.stop).length > 4) errors.stop = 'Up to four stop sequences.';
-  if (!c.turns.some((t) => t.text.trim())) errors.turns = 'Write a message to send.';
+  const all = c.turns.flatMap((t) => t.attachments);
+  if (c.endpoint !== 'chat_completions' && all.some((a) => a.kind === 'audio'))
+    errors.turns = 'Audio attachments need the Chat endpoint; Messages and Responses have no audio part.';
+  else if (
+    c.endpoint === 'messages' &&
+    all.some((a) => a.kind === 'document' && a.mime !== 'application/pdf' && a.mime !== 'text/plain')
+  )
+    errors.turns = 'The Messages endpoint takes PDF and plain-text documents.';
+  else if (all.some((a) => a.size > MAX_ATTACHMENT_BYTES))
+    errors.turns = `An attachment is over the ${formatBytes(MAX_ATTACHMENT_BYTES)} per-file limit.`;
+  else if (attachmentsBytes(c.turns) > MAX_ATTACHMENT_TOTAL_BYTES)
+    errors.turns = `Attachments add up to ${formatBytes(attachmentsBytes(c.turns))}; the limit is ${formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)}.`;
+  else if (!c.turns.some((t) => t.text.trim() || t.attachments.length > 0))
+    errors.turns = 'Write a message or attach a file.';
   return errors;
+}
+
+/** Chat-style endpoints, whose turns carry content. */
+type ChatEndpoint = 'chat_completions' | 'messages' | 'responses';
+
+const TEXT_PART: Record<ChatEndpoint, string> = {
+  chat_completions: 'text',
+  messages: 'text',
+  responses: 'input_text',
+};
+
+const isChatEndpoint = (e: Endpoint): e is ChatEndpoint =>
+  e === 'chat_completions' || e === 'messages' || e === 'responses';
+
+/** One attachment as a content part of the given dialect, or null when the dialect has no part for it. */
+function attachmentPart(endpoint: ChatEndpoint, a: Attachment): Json | null {
+  if (endpoint === 'chat_completions') {
+    if (a.kind === 'image') return { type: 'image_url', image_url: { url: dataUrl(a) } };
+    if (a.kind === 'audio')
+      return { type: 'input_audio', input_audio: { data: a.data, format: audioFormat(a.mime) } };
+    return { type: 'file', file: { filename: a.name, file_data: dataUrl(a) } };
+  }
+  if (endpoint === 'messages') {
+    if (a.kind === 'audio') return null;
+    return {
+      type: a.kind === 'image' ? 'image' : 'document',
+      source: { type: 'base64', media_type: a.mime, data: a.data },
+      ...(a.kind === 'document' ? { title: a.name } : {}),
+    };
+  }
+  if (a.kind === 'image') return { type: 'input_image', image_url: dataUrl(a) };
+  if (a.kind === 'audio') return null;
+  return { type: 'input_file', filename: a.name, file_data: dataUrl(a) };
+}
+
+/** The content value for a turn: plain text when it carries no files, parts otherwise. */
+function turnContent(endpoint: ChatEndpoint, turn: Turn): string | Json[] {
+  if (turn.attachments.length === 0) return turn.text;
+  const parts: Json[] = [];
+  if (turn.text.trim()) parts.push({ type: TEXT_PART[endpoint], text: turn.text });
+  for (const a of turn.attachments) {
+    const part = attachmentPart(endpoint, a);
+    if (part) parts.push(part);
+  }
+  return parts;
+}
+
+function attachmentFrom(
+  kind: AttachmentKind | null,
+  name: string | undefined,
+  mime: string,
+  data: string,
+): Attachment | null {
+  if (!kind) return null;
+  return {
+    id: newAttachmentId(),
+    name: name?.trim() || fallbackAttachmentName(kind, mime),
+    mime,
+    kind,
+    data,
+    size: base64Bytes(data),
+  };
+}
+
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+
+/**
+ * One content part as an attachment, for the kinds each dialect writes. `'unsupported'` marks a part
+ * the form cannot hold (a remote URL, a provider file id), which keeps the form out of editing a body
+ * it cannot losslessly rewrite.
+ */
+function attachmentFromPart(part: Json, endpoint: ChatEndpoint): Attachment | null | 'unsupported' {
+  const type = typeof part.type === 'string' ? part.type : '';
+  if (endpoint === 'chat_completions') {
+    if (type === 'image_url') {
+      const u = part.image_url;
+      const url = typeof u === 'string' ? u : isObject(u) ? str(u.url) : undefined;
+      const d = url ? parseDataUrl(url) : null;
+      if (!d) return 'unsupported';
+      const kind = kindOf(d.mime);
+      return kind === 'image' ? attachmentFrom('image', undefined, d.mime, d.data) : 'unsupported';
+    }
+    if (type === 'file') {
+      const f = isObject(part.file) ? part.file : null;
+      const d = f && typeof f.file_data === 'string' ? parseDataUrl(f.file_data) : null;
+      if (!f || !d) return 'unsupported';
+      return attachmentFrom('document', str(f.filename), d.mime, d.data) ?? 'unsupported';
+    }
+    if (type === 'input_audio') {
+      const a = isObject(part.input_audio) ? part.input_audio : null;
+      if (!a || typeof a.data !== 'string') return 'unsupported';
+      const mime = a.format === 'mp3' ? 'audio/mpeg' : 'audio/wav';
+      return attachmentFrom('audio', undefined, mime, a.data);
+    }
+    return 'unsupported';
+  }
+  if (endpoint === 'messages') {
+    if (type === 'image' || type === 'document') {
+      const source = isObject(part.source) ? part.source : null;
+      if (source?.type !== 'base64') return 'unsupported';
+      const mime = typeof source.media_type === 'string' ? source.media_type : '';
+      const data = typeof source.data === 'string' ? source.data : '';
+      if (!data) return 'unsupported';
+      const want = type === 'image' ? 'image' : 'document';
+      if (kindOf(mime) !== want) return 'unsupported';
+      const name = type === 'document' ? str(part.title) : undefined;
+      return attachmentFrom(want, name, mime, data);
+    }
+    return 'unsupported';
+  }
+  // responses
+  if (type === 'input_image') {
+    const u = part.image_url;
+    const url = typeof u === 'string' ? u : isObject(u) ? str(u.url) : undefined;
+    const d = url ? parseDataUrl(url) : null;
+    if (!d) return 'unsupported';
+    return (
+      attachmentFrom(kindOf(d.mime) === 'image' ? 'image' : null, undefined, d.mime, d.data) ?? 'unsupported'
+    );
+  }
+  if (type === 'input_file') {
+    const d = typeof part.file_data === 'string' ? parseDataUrl(part.file_data) : null;
+    if (!d) return 'unsupported';
+    return attachmentFrom('document', str(part.filename), d.mime, d.data) ?? 'unsupported';
+  }
+  return 'unsupported';
+}
+
+interface ParsedContent {
+  text: string;
+  attachments: Attachment[];
+  ok: boolean;
+}
+
+/** A message's content read back into text plus attachments, whatever the dialect wrote. */
+function parseContent(value: unknown, endpoint: ChatEndpoint): ParsedContent {
+  if (typeof value === 'string') return { text: value, attachments: [], ok: true };
+  if (!Array.isArray(value)) return { text: '', attachments: [], ok: false };
+  const texts: string[] = [];
+  const attachments: Attachment[] = [];
+  let ok = true;
+  for (const part of value) {
+    if (!isObject(part)) {
+      ok = false;
+      continue;
+    }
+    const type = typeof part.type === 'string' ? part.type : '';
+    if (type === 'text' || type === 'input_text' || type === 'output_text') {
+      if (typeof part.text === 'string') texts.push(part.text);
+      else ok = false;
+      continue;
+    }
+    const att = attachmentFromPart(part, endpoint);
+    if (att === 'unsupported') {
+      ok = false;
+      continue;
+    }
+    if (att) attachments.push(att);
+  }
+  return { text: texts.join(''), attachments, ok };
 }
 
 /** The body the form sends to its endpoint, in that endpoint's dialect. `stream` is sent beside it. */
@@ -229,7 +424,10 @@ export function buildBody(c: Composer): Json {
       questions: JSON.parse(c.decisionQuestions) as Json,
     };
   }
-  const turns = c.turns.filter((t) => t.text.trim()).map((t) => ({ role: t.role, content: t.text }));
+  const chatEndpoint = isChatEndpoint(c.endpoint) ? c.endpoint : null;
+  const turns = c.turns
+    .filter((t) => t.text.trim() || t.attachments.length > 0)
+    .map((t) => ({ role: t.role, content: chatEndpoint ? turnContent(chatEndpoint, t) : t.text }));
   const system = c.system.trim() ? c.system : null;
   const body: Json = { model: c.model };
   const temperature = num(c.temperature);
@@ -247,28 +445,14 @@ export function buildBody(c: Composer): Json {
     if (stop.length) body.stop_sequences = stop;
   } else {
     if (system) body.instructions = system;
-    body.input = turns.length === 1 && turns[0]?.role === 'user' ? turns[0].content : turns;
+    const anyAttachments = c.turns.some((t) => t.attachments.length > 0);
+    body.input =
+      !anyAttachments && turns.length === 1 && turns[0]?.role === 'user' ? turns[0].content : turns;
     if (max !== null) body.max_output_tokens = max;
   }
   if (temperature !== null) body.temperature = temperature;
   if (topP !== null) body.top_p = topP;
   return body;
-}
-
-function text(value: unknown): string | null {
-  if (typeof value === 'string') return value;
-  if (!Array.isArray(value)) return null;
-  const parts: string[] = [];
-  for (const p of value) {
-    if (!isObject(p)) return null;
-    if (
-      (p.type === 'text' || p.type === 'input_text' || p.type === 'output_text') &&
-      typeof p.text === 'string'
-    )
-      parts.push(p.text);
-    else return null;
-  }
-  return parts.join('');
 }
 
 function numberText(v: unknown): string {
@@ -311,18 +495,29 @@ export function parseBody(endpoint: Endpoint, body: unknown): { composer: Compos
     else if (state !== undefined) c.decisionState = JSON.stringify(state, null, 2);
     if (body.questions !== undefined) c.decisionQuestions = JSON.stringify(body.questions, null, 2);
   } else {
+    const chat = endpoint as ChatEndpoint;
     const turns: Turn[] = [];
     let ok = true;
     const take = (role: unknown, content: unknown) => {
-      const t = text(content);
-      if (t === null) ok = false;
-      if (role === 'system' || role === 'developer') c.system = t ?? '';
-      else if (role === 'user' || role === 'assistant') turns.push({ role, text: t ?? '' });
+      const t = parseContent(content, chat);
+      if (!t.ok) ok = false;
+      const role2 = typeof role === 'string' ? role : '';
+      if (role2 === 'system' || role2 === 'developer') {
+        // The form's system box is text only; media there is not representable.
+        if (t.attachments.length > 0) ok = false;
+        c.system = t.text;
+      } else if (role2 === 'user' || role2 === 'assistant')
+        turns.push({ role: role2, text: t.text, attachments: t.attachments });
       else ok = false;
     };
     if (endpoint === 'responses') {
       if (typeof body.instructions === 'string') c.system = body.instructions;
-      if (typeof body.input === 'string') turns.push({ role: 'user', text: body.input });
+      else if (body.instructions !== undefined) {
+        const t = parseContent(body.instructions, chat);
+        if (t.ok && t.attachments.length === 0) c.system = t.text;
+        else ok = false;
+      }
+      if (typeof body.input === 'string') turns.push({ role: 'user', text: body.input, attachments: [] });
       else if (Array.isArray(body.input))
         for (const item of body.input) {
           if (isObject(item) && (item.type === undefined || item.type === 'message'))
@@ -332,9 +527,12 @@ export function parseBody(endpoint: Endpoint, body: unknown): { composer: Compos
       c.maxTokens = numberText(body.max_output_tokens);
     } else {
       if (endpoint === 'messages') {
-        const system = text(body.system);
-        if (body.system !== undefined && system === null) ok = false;
-        c.system = system ?? '';
+        if (typeof body.system === 'string') c.system = body.system;
+        else if (body.system !== undefined) {
+          const t = parseContent(body.system, chat);
+          if (t.ok && t.attachments.length === 0) c.system = t.text;
+          else ok = false;
+        }
       }
       if (Array.isArray(body.messages))
         for (const m of body.messages) {

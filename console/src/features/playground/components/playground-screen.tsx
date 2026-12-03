@@ -26,6 +26,7 @@ import {
   endpointOfPath,
   endpointUsesChatForm,
   isEndpoint,
+  newTurn,
   parseBody,
   parseObject,
   type Composer,
@@ -139,7 +140,10 @@ function Playground() {
 
   const endpointViews = playgroundModelsForEndpoint(views, editor.composer.endpoint);
   const fallbackModel =
-    endpointViews.find((v) => v.enabled)?.name ?? endpointViews[0]?.name ?? views.find((v) => v.enabled)?.name ?? '';
+    endpointViews.find((v) => v.enabled)?.name ??
+    endpointViews[0]?.name ??
+    views.find((v) => v.enabled)?.name ??
+    '';
   const composer: Composer = editor.composer.model
     ? editor.composer
     : { ...editor.composer, model: fallbackModel };
@@ -286,7 +290,7 @@ function Playground() {
     setEditor(
       editorOf({
         ...composer,
-        turns: [...turns, { role: 'assistant', text: answered }, { role: 'user', text: '' }],
+        turns: [...turns, { ...newTurn('assistant'), text: answered }, newTurn('user')],
       }),
     );
   }
@@ -380,7 +384,7 @@ function Playground() {
             <span className="text-ui font-medium text-fg">Endpoint</span>
             <Segmented<Endpoint>
               label="Endpoint"
-              className="self-start max-sm:w-full max-sm:overflow-x-auto max-sm:flex-wrap"
+              className="self-start max-sm:w-full max-sm:flex-wrap max-sm:overflow-x-auto"
               value={composer.endpoint}
               onChange={setEndpoint}
               options={PLAYGROUND_ENDPOINTS.map((e) => ({ value: e.value, label: e.label }))}
