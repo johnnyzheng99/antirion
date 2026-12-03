@@ -33,6 +33,15 @@ server components that fetch, no route handlers and no middleware.
 - **Headers**: the export runs under `Content-Security-Policy` with `default-src 'self'` and
   `script-src 'self'` / `style-src 'self'` (no `unsafe-inline`), and `X-Frame-Options: DENY`. The build
   contains no inline `<script>`, `<style>` or `style=` attribute; dynamic colours are set through the CSSOM.
+- **Playground attachments**: chat turns in the playground accept files (images, PDF and plain-text
+  documents, WAV/MP3 audio), sent inline as base64 in the request, like the speech and transcription
+  tabs already do. Two build-time limits bound them, both optional:
+  `NEXT_PUBLIC_PLAYGROUND_MAX_ATTACHMENT_BYTES` (per file, default `5242880` = 5 MiB) and
+  `NEXT_PUBLIC_PLAYGROUND_MAX_ATTACHMENT_TOTAL_BYTES` (per request, default `10485760` = 10 MiB).
+  Base64 inflates payloads by a third, so attachments beyond roughly 7 MiB exceed the admin API's
+  default body limit (`admin.api.max_document`, 10 MiB) and the send fails with
+  "The document is too large." — raise that limit (and the gateway's `security.limits.max_body`)
+  along with these two if you raise them.
 - **Sign-in**: the admin token (or password and second factor) goes once to the Admin API, which sets the
   HttpOnly `antirion_session` cookie. Nothing secret is kept in the browser: only display preferences and favourites
   are persisted (`localStorage` key `antirion.console.preferences`, mirrored to `/auth/me/preferences` for
