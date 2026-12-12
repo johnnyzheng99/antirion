@@ -23,7 +23,7 @@ export function modelListGroupKey(
     ),
   ];
   if (keys.length === 0) return 'none';
-  if (keys.length === 1) return keys[0];
+  if (keys.length === 1) return keys[0]!;
   return keys.sort((a, b) => a.localeCompare(b)).join(' + ');
 }
 

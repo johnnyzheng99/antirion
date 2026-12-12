@@ -19,9 +19,27 @@ const meta: ProviderResource['metadata'] = {
 };
 
 const defaults = typeDefaultBaseUrls([
-  { type: 'openai', default_base_url: 'https://api.openai.com/v1', auth_methods: ['api_key'] },
-  { type: 'openai_compatible', default_base_url: null, auth_methods: ['api_key'] },
-  { type: 'ollama_native', default_base_url: null, auth_methods: ['api_key'] },
+  {
+    type: 'openai',
+    core: true,
+    default_base_url: 'https://api.openai.com/v1',
+    dialects: [],
+    auth_methods: ['api_key'],
+  },
+  {
+    type: 'openai_compatible',
+    core: false,
+    default_base_url: null,
+    dialects: [],
+    auth_methods: ['api_key'],
+  },
+  {
+    type: 'ollama_native',
+    core: false,
+    default_base_url: null,
+    dialects: [],
+    auth_methods: ['api_key'],
+  },
 ]);
 
 function provider(partial: Pick<ProviderResource, 'name'> & Partial<ProviderResource>): ProviderResource {

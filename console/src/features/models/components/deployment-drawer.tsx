@@ -40,7 +40,13 @@ import {
   type TriState,
 } from '../deployment-form';
 import { deploymentNameFor } from '../form';
-import { effectiveOperations, OPERATION_CLASSES, OPERATION_LABEL, operationDisplayLabels } from '../operations';
+import {
+  effectiveOperations,
+  OPERATION_CLASSES,
+  OPERATION_LABEL,
+  operationDisplayLabels,
+  type OperationClass,
+} from '../operations';
 import { saveDeployment, useCatalog } from '../store';
 
 /** A titled group of the drawer's fields, split by a hairline. */
@@ -606,7 +612,14 @@ export function DeploymentDrawer({
                   placeholder="Chat, Embeddings, Speech-to-text, …"
                   options={operationOptions}
                   value={values.operations}
-                  onChange={(v) => set('operations', [...v])}
+                  onChange={(v) =>
+                    set(
+                      'operations',
+                      v.filter((o): o is OperationClass =>
+                        (OPERATION_CLASSES as readonly string[]).includes(o),
+                      ),
+                    )
+                  }
                 />
               ) : (
                 <p className="text-caption text-muted">

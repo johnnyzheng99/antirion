@@ -126,6 +126,7 @@ export function viewSupportsEndpoint(
   deployments: Map<string, DeploymentResource>,
 ): boolean {
   const need = ENDPOINT_OPERATIONS[endpoint];
+  if (!need) return false;
   const have = viewOperations(view, capabilities, deployments);
   return need.some((op) => have.includes(op));
 }

@@ -16,8 +16,20 @@ const meta: ProviderResource['metadata'] = {
 };
 
 const defaults = typeDefaultBaseUrls([
-  { type: 'openai', default_base_url: 'https://api.openai.com/v1', auth_methods: ['api_key'] },
-  { type: 'anthropic', default_base_url: 'https://api.anthropic.com', auth_methods: ['api_key'] },
+  {
+    type: 'openai',
+    core: true,
+    default_base_url: 'https://api.openai.com/v1',
+    dialects: [],
+    auth_methods: ['api_key'],
+  },
+  {
+    type: 'anthropic',
+    core: true,
+    default_base_url: 'https://api.anthropic.com',
+    dialects: [],
+    auth_methods: ['api_key'],
+  },
 ]);
 
 function provider(name: string, spec: ProviderResource['spec']): ProviderResource {

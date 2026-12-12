@@ -52,8 +52,8 @@ export function providerGroupTitle(providers: ProviderResource[], defaults: Prov
   const types = providerGroupTypeLabels(providers).join(', ');
   const custom = providers.some((p) => providerHasCustomBaseUrl(p, defaults));
   if (!custom) return types;
-  const sample =
-    providers.find((p) => p.spec.base_url?.trim()) ?? providers[0];
+  const sample = providers.find((p) => p.spec.base_url?.trim()) ?? providers[0];
+  if (!sample) return types;
   const host = baseUrlWithoutPort(effectiveProviderBaseUrl(sample, defaults));
   if (!host || host.startsWith('unset:')) return types;
   return `${types} (${host})`;

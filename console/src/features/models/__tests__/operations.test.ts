@@ -39,7 +39,12 @@ describe('viewSupportsEndpoint', () => {
       metadata: meta,
     };
     const caps: Record<string, DeploymentCapabilities | null> = {
-      'openai/tts-1': { capabilities: { operations: { value: ['speech'], source: 'deployment' } } },
+      'openai/tts-1': {
+        deployment: 'openai/tts-1',
+        provider: 'openai',
+        type: 'openai',
+        capabilities: { operations: { value: ['speech'], source: 'deployment' } },
+      },
     };
     const view = toModelView(model, new Map([[dep.name, dep]]), new Map(), caps);
     expect(viewSupportsEndpoint(view, 'speech', caps, new Map([[dep.name, dep]]))).toBe(true);
