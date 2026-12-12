@@ -67,6 +67,9 @@ export interface SelectableListProps<T> {
   renderItem: (item: T, selected: boolean) => ReactNode;
   toneOf?: (item: T) => Tone;
   label: string;
+  /** When set, rows are split with a non-selectable group heading (keyboard nav skips headings). */
+  groupOf?: (item: T) => string;
+  renderGroupLabel?: (group: string) => ReactNode;
 }
 
 const BAR: Record<Tone, string> = {
@@ -105,6 +108,20 @@ export function movesPageList(e: globalThis.KeyboardEvent, list: Element | null)
  * selects. The first list on the page also answers ↑, ↓, j and k pressed anywhere else on it (from
  * page load, while focus is not in a field). Each row has a coloured status bar on its left edge.
  */
+function bucketByGroup<T>(items: T[], groupOf: (item: T) => string): { group: string; items: T[] }[] {
+  const order: string[] = [];
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const group = groupOf(item);
+    if (!map.has(group)) {
+      map.set(group, []);
+      order.push(group);
+    }
+    map.get(group)!.push(item);
+  }
+  return order.map((group) => ({ group, items: map.get(group)! }));
+}
+
 export function SelectableList<T>({
   items,
   selectedKey,
@@ -113,6 +130,8 @@ export function SelectableList<T>({
   renderItem,
   toneOf,
   label,
+  groupOf,
+  renderGroupLabel,
 }: SelectableListProps<T>) {
   const refs = useRef(new Map<string, HTMLLIElement>());
   const listRef = useRef<HTMLUListElement>(null);
@@ -166,6 +185,9 @@ export function SelectableList<T>({
     onSelect(key);
     refs.current.get(key)?.focus();
   }
+  const sections = groupOf ? bucketByGroup(items, groupOf) : [{ group: '', items }];
+  let optionIndex = 0;
+
   return (
     <ul
       ref={listRef}
@@ -175,39 +197,57 @@ export function SelectableList<T>({
       data-page-list
       className="flex flex-col"
     >
-      {items.map((item, index) => {
-        const key = keyOf(item);
-        const selected = key === selectedKey;
-        const tone = toneOf?.(item) ?? 'neutral';
-        return (
-          <li
-            key={key}
-            ref={(el) => {
-              if (el) refs.current.set(key, el);
-              else refs.current.delete(key);
-            }}
-            role="option"
-            aria-selected={selected}
-            tabIndex={selected || (selectedKey === null && index === 0) ? 0 : -1}
-            onClick={() => onSelect(key)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onSelect(key);
-              }
-            }}
-            className={cn(
-              'relative cursor-pointer border-b border-line py-3 pr-4 pl-5 transition-colors outline-none',
-              selected ? 'bg-accent-dim' : 'bg-raised hover:bg-hover focus-visible:bg-hover',
-            )}
-          >
-            <span aria-hidden="true" className={cn('absolute top-0 bottom-0 left-0 w-[3px]', BAR[tone])} />
-            {selected ? (
-              <span aria-hidden="true" className="absolute top-0 right-0 bottom-0 w-0.5 bg-accent" />
-            ) : null}
-            {renderItem(item, selected)}
-          </li>
-        );
+      {sections.flatMap(({ group, items: sectionItems }) => {
+        const header =
+          groupOf && group ? (
+            <li
+              key={`group-${group}`}
+              role="presentation"
+              className={cn(
+                'list-none border-b border-line bg-canvas px-5 py-2 text-caption font-medium text-muted',
+                optionIndex > 0 ? 'border-t border-line' : '',
+              )}
+            >
+              {renderGroupLabel ? renderGroupLabel(group) : group}
+            </li>
+          ) : null;
+        const rows = sectionItems.map((item) => {
+            const key = keyOf(item);
+            const selected = key === selectedKey;
+            const tone = toneOf?.(item) ?? 'neutral';
+            const tab = selected || (selectedKey === null && optionIndex === 0) ? 0 : -1;
+            optionIndex += 1;
+            return (
+              <li
+                key={key}
+                ref={(el) => {
+                  if (el) refs.current.set(key, el);
+                  else refs.current.delete(key);
+                }}
+                role="option"
+                aria-selected={selected}
+                tabIndex={tab}
+                onClick={() => onSelect(key)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelect(key);
+                  }
+                }}
+                className={cn(
+                  'relative cursor-pointer border-b border-line py-3 pr-4 pl-5 transition-colors outline-none',
+                  selected ? 'bg-accent-dim' : 'bg-raised hover:bg-hover focus-visible:bg-hover',
+                )}
+              >
+                <span aria-hidden="true" className={cn('absolute top-0 bottom-0 left-0 w-[3px]', BAR[tone])} />
+                {selected ? (
+                  <span aria-hidden="true" className="absolute top-0 right-0 bottom-0 w-0.5 bg-accent" />
+                ) : null}
+                {renderItem(item, selected)}
+              </li>
+            );
+        });
+        return header ? [header, ...rows] : rows;
       })}
     </ul>
   );

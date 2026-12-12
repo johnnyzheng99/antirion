@@ -31,6 +31,7 @@ import { AUTH_LABELS, type AuthMethod, specWithKey } from '../form';
 import { useProviders } from '../store';
 import { ageText, type KeyTest, latestTest, providerKeyStatus, rotation, servedRequests } from '../keys';
 import { testFailure, testSummary } from '../test-result';
+import { groupProvidersByServer, typeDefaultBaseUrls } from '../server-group';
 import { AddProviderDrawer } from './add-provider-drawer';
 import { ProviderDrawer } from './provider-drawer';
 import { TestConnection, testGateReason, type TestState } from './test-connection';
@@ -210,9 +211,13 @@ export function ProvidersScreen() {
   const modelsHref = useScopedHref('/models/');
   const configHref = useSettingsHref('configuration');
 
+  const providerTypes = useProviders((s) => s.types.data);
+  const loadTypes = useProviders((s) => s.loadTypes);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadTypes();
+  }, [load, loadTypes]);
 
   const usage = useMemo(() => {
     const map = new Map<string, number>();
@@ -236,6 +241,9 @@ export function ProvidersScreen() {
     );
 
   const list = providers.data ?? [];
+  const baseUrlDefaults = useMemo(() => typeDefaultBaseUrls(providerTypes), [providerTypes]);
+  const serverGroups = useMemo(() => groupProvidersByServer(list, baseUrlDefaults), [list, baseUrlDefaults]);
+  const showServerHeaders = list.length > 1;
   return (
     <>
       <PageHeader
@@ -300,7 +308,24 @@ export function ProvidersScreen() {
                   </tr>
                 </thead>
                 <tbody>
-                  {list.map((p) => {
+                  {serverGroups.flatMap((section) => {
+                    const header =
+                      showServerHeaders ? (
+                        <tr key={`server-${section.key}`} className="bg-canvas">
+                          <Td
+                            colSpan={7}
+                            className="border-b border-line py-2 text-caption font-medium text-muted"
+                          >
+                            <span className="flex items-center gap-2">
+                              {section.types.map((type) => (
+                                <ProviderMark key={type} type={type} size="sm" className="text-dim" />
+                              ))}
+                              <span className="truncate">{section.label}</span>
+                            </span>
+                          </Td>
+                        </tr>
+                      ) : null;
+                    const rows = section.items.map((p) => {
                     const st = status.data?.find((x) => x.name === p.name);
                     const method = st?.credential.method ?? p.spec.auth?.method ?? 'api_key';
                     const hint = Object.values(p.metadata.secret_hints ?? {})[0];
@@ -441,6 +466,8 @@ export function ProvidersScreen() {
                         </Td>
                       </Tr>
                     );
+                    });
+                    return header ? [header, ...rows] : rows;
                   })}
                 </tbody>
               </Table>

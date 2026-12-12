@@ -45,6 +45,17 @@ import {
   useModelViews,
   useProviderMap,
 } from '../hooks';
+import {
+  modelListGroupKey,
+  modelListGroupLabel,
+  sortModelsForList,
+} from '../list-groups';
+import {
+  providerGroupTypes,
+  providersForBaseUrlGroupKey,
+  typeDefaultBaseUrls,
+} from '@/features/providers/server-group';
+import { useProviders } from '@/features/providers/store';
 import { exportPricing, useCatalog, useModels } from '../store';
 import {
   type Modality,
@@ -213,6 +224,9 @@ export function ModelsScreen() {
   // A Model that follows a shared route is listed on the Routing tab, not with the Models.
   const listed = useMemo(() => views.filter((v) => !v.model.spec.route), [views]);
   const providers = useProviderMap();
+  const providerTypes = useProviders((s) => s.types.data);
+  const baseUrlDefaults = useMemo(() => typeDefaultBaseUrls(providerTypes), [providerTypes]);
+  const providerList = useMemo(() => [...providers.values()], [providers]);
   const providersSlot = useCatalog((s) => s.providers);
   const loadProviders = useCatalog((s) => s.loadProviders);
   const usage = useCatalog((s) => s.usage);
@@ -251,6 +265,10 @@ export function ModelsScreen() {
   const starred = useStarredFilter('model');
   const starredNames = useFavouriteNames('model');
   const visible = starred.apply(filteredModels, (v) => v.name);
+  const listVisible = useMemo(
+    () => sortModelsForList(visible, providers, baseUrlDefaults),
+    [visible, providers, baseUrlDefaults],
+  );
   const linked = views.find((v) => v.name === selected);
   // A Model the filters hide does not stay open beside "No results": the detail follows the list.
   const current = (linked && (!url.active || visible.includes(linked)) ? linked : undefined) ?? visible[0];
@@ -513,7 +531,7 @@ export function ModelsScreen() {
                     title="Every model follows a shared route"
                     description="They are listed on the Routing tab."
                   />
-                ) : visible.length === 0 ? (
+                ) : listVisible.length === 0 ? (
                   <NoMatch
                     onClear={() => {
                       url.clear();
@@ -523,11 +541,38 @@ export function ModelsScreen() {
                 ) : (
                   <SelectableList
                     label="Models"
-                    items={visible}
+                    items={listVisible}
                     keyOf={(v) => v.name}
                     selectedKey={current?.name ?? null}
                     onSelect={(name) => setSelected(name)}
                     toneOf={(v) => STATUS_TONE[statusOf(v)]}
+                    groupOf={(v) => modelListGroupKey(v, providers, baseUrlDefaults)}
+                    renderGroupLabel={(group) => {
+                      const types =
+                        group === 'none'
+                          ? []
+                          : [
+                              ...new Set(
+                                group
+                                  .split(' + ')
+                                  .flatMap((key) =>
+                                    providerGroupTypes(
+                                      providersForBaseUrlGroupKey(key, providerList, baseUrlDefaults),
+                                    ),
+                                  ),
+                              ),
+                            ];
+                      return (
+                        <span className="flex items-center gap-2">
+                          {types.map((type) => (
+                            <ProviderMark key={type} type={type} size="sm" className="text-dim" />
+                          ))}
+                          <span className="truncate">
+                            {modelListGroupLabel(group, providerList, baseUrlDefaults)}
+                          </span>
+                        </span>
+                      );
+                    }}
                     renderItem={(v) => (
                       <ModelRow view={v} starred={starredNames.has(v.name)} defaults={defaultsOf(v.name)} />
                     )}

@@ -6,6 +6,9 @@ import { useCan } from '@/components/ui/gate';
 import type { DeploymentResource, EffectivePrice, ProviderResource, RouteResource } from '@/lib/api/types';
 import { usePolling } from '@/lib/hooks';
 
+import { useProviders } from '@/features/providers/store';
+import { typeDefaultBaseUrls } from '@/features/providers/server-group';
+
 import { sumBuckets } from './catalog';
 import { useCatalog, useModels } from './store';
 import { type Lifecycle, type Modality, modalityMatchesFilter, type ModelView, toModelView } from './types';
@@ -18,12 +21,14 @@ export function useModelsScreenData(): void {
   const loadRequested = useCatalog((s) => s.loadRequested);
   const loadRules = useCatalog((s) => s.loadRules);
   const loadCatalogAudit = useCatalog((s) => s.loadCatalogAudit);
+  const loadProviderTypes = useProviders((s) => s.loadTypes);
   const canUsage = useCan('getUsageAnalytics');
   const canRules = useCan('listAlertRules');
   const canAudit = useCan('listAudit');
   useEffect(() => {
     void fetch();
     void loadCatalog();
+    void loadProviderTypes();
     void loadUsage();
     if (canUsage) {
       void loadPrevious();
@@ -34,6 +39,7 @@ export function useModelsScreenData(): void {
   }, [
     fetch,
     loadCatalog,
+    loadProviderTypes,
     loadUsage,
     loadPrevious,
     loadRequested,
