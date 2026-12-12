@@ -1,3 +1,6 @@
+import type { DeploymentResource } from '@/lib/api/types';
+import type { DeploymentCapabilities } from '@/features/models/catalog';
+import { ENDPOINT_OPERATIONS, viewSupportsEndpoint } from '@/features/models/operations';
 import type { ModelView } from '@/features/models/types';
 import type { ProviderResource } from '@/lib/api/types';
 
@@ -54,16 +57,31 @@ export function modelEligibleForDecisions(view: ModelView): boolean {
   return false;
 }
 
-/** Models offered for the Decisions tab. */
-export function playgroundModelsForEndpoint(views: ModelView[], endpoint: Endpoint): ModelView[] {
-  if (endpoint !== 'decisions') return views;
-  const eligible = views.filter(modelEligibleForDecisions);
-  return eligible.length > 0 ? eligible : views;
+/** Models whose deployments serve this playground endpoint. */
+export function playgroundModelsForEndpoint(
+  views: ModelView[],
+  endpoint: Endpoint,
+  capabilities: Record<string, DeploymentCapabilities | null> = {},
+  deployments: Map<string, DeploymentResource> = new Map(),
+): ModelView[] {
+  if (endpoint === 'decisions') {
+    const eligible = views.filter(modelEligibleForDecisions);
+    if (eligible.length > 0) return eligible;
+  }
+  if (!ENDPOINT_OPERATIONS[endpoint]) return views;
+  const matched = views.filter((v) => viewSupportsEndpoint(v, endpoint, capabilities, deployments));
+  return matched.length > 0 ? matched : views;
 }
 
 /** Keeps the current model when it fits the endpoint; otherwise prefers `clef-flash`. */
-export function defaultModelForEndpoint(views: ModelView[], endpoint: Endpoint, current: string): string {
-  const list = playgroundModelsForEndpoint(views, endpoint);
+export function defaultModelForEndpoint(
+  views: ModelView[],
+  endpoint: Endpoint,
+  current: string,
+  capabilities: Record<string, DeploymentCapabilities | null> = {},
+  deployments: Map<string, DeploymentResource> = new Map(),
+): string {
+  const list = playgroundModelsForEndpoint(views, endpoint, capabilities, deployments);
   const names = new Set(list.map((v) => v.name));
   if (current && names.has(current)) return current;
   const pick =

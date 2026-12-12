@@ -1,6 +1,7 @@
 import type { DeploymentHealth, DeploymentResource, ModelResource, RouteResource } from '@/lib/api/types';
 
 import { type DeploymentCapabilities, modalityFor, tokenLimit } from './catalog';
+import { effectiveOperations, type OperationClass } from './operations';
 
 export type Lifecycle = 'preview' | 'ga' | 'restricted' | 'deprecated';
 export const LIFECYCLES: Lifecycle[] = ['ga', 'preview', 'restricted', 'deprecated'];
@@ -19,8 +20,10 @@ export interface ModelView {
   providers: string[];
   upstream: string[];
   aliases: string[];
-  /** From the first leaf whose capabilities are known (catalog.ts `modalityFor`). */
+  /** Primary bucket for filters (from the union of leaf operations). */
   modality: Modality;
+  /** Effective operation classes unioned across leaves (gateway routing). */
+  operations: OperationClass[];
   /** The smallest context window its leaves state, or null. */
   context: number | null;
 }
@@ -84,6 +87,7 @@ export function toModelView(
   const tree = (model.spec.target ?? (model.spec.route ? { route: model.spec.route } : null)) as Json;
   const leaves = [...new Set(collectLeaves(tree, routes))];
   const deps = leaves.map((l) => deployments.get(l)).filter((d): d is DeploymentResource => d !== undefined);
+  const operations = [...new Set(leaves.flatMap((l) => effectiveOperations(capabilities[l]?.capabilities, deployments.get(l)?.spec.model)))];
   return {
     model,
     name: model.name,
@@ -95,7 +99,8 @@ export function toModelView(
     providers: [...new Set(deps.map((d) => d.spec.provider))],
     upstream: [...new Set(deps.map((d) => d.spec.model))],
     aliases: Object.keys(model.spec.aliases ?? {}),
-    modality: modalityFor(capabilities[leaves[0] ?? '']?.capabilities, deps[0]?.spec.model),
+    modality: modalityOf(operations),
+    operations,
     context: smallest(leaves.map((l) => tokenLimit(capabilities[l]?.capabilities, 'context_window'))),
   };
 }
@@ -118,7 +123,7 @@ export function lifecycleTone(state: Lifecycle): 'success' | 'info' | 'warn' | '
   }
 }
 
-/** A Model's modality from its leaves' operations capability. */
+/** Primary modality for filters from one or more operation classes. */
 export function modalityOf(operations: string[] | undefined): Modality {
   if (!operations || operations.length === 0) return 'other';
   if (operations.includes('generate')) return 'chat';
@@ -128,6 +133,14 @@ export function modalityOf(operations: string[] | undefined): Modality {
   if (operations.includes('transcribe') || operations.includes('speech') || operations.includes('audio_task'))
     return 'audio';
   return 'other';
+}
+
+/** Whether a model matches a modality filter from its operation union. */
+export function modalityMatchesFilter(operations: OperationClass[], modality: Modality): boolean {
+  if (operations.length === 0) return modality === 'other';
+  const tags = new Set<Modality>();
+  for (const op of operations) tags.add(modalityOf([op]));
+  return tags.has(modality);
 }
 
 /** One rate of a price object (`input`, `output`, `cache_read`…), as the decimal string the API sends. */

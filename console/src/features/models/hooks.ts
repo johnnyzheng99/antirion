@@ -8,7 +8,7 @@ import { usePolling } from '@/lib/hooks';
 
 import { sumBuckets } from './catalog';
 import { useCatalog, useModels } from './store';
-import { type Lifecycle, type Modality, type ModelView, toModelView } from './types';
+import { type Lifecycle, type Modality, modalityMatchesFilter, type ModelView, toModelView } from './types';
 
 export function useModelsScreenData(): void {
   const fetch = useModels((s) => s.fetch);
@@ -155,7 +155,7 @@ export function filterModels(
   const out = views.filter((v) => {
     if (f.provider && !v.providers.includes(f.provider)) return false;
     if (f.tier && v.tier !== f.tier) return false;
-    if (f.modality && v.modality !== f.modality) return false;
+    if (f.modality && !modalityMatchesFilter(v.operations, f.modality)) return false;
     if (f.labels.length > 0 && !f.labels.every((l) => (v.model.spec.labels ?? []).includes(l))) return false;
     if (f.states.length > 0 && !f.states.some((s) => hasState(v, s))) return false;
     if (!q) return true;

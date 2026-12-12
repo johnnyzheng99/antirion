@@ -41,6 +41,7 @@ import {
   tokenLimit,
   outputSpeed,
 } from '../catalog';
+import { operationDisplayLabels } from '../operations';
 import { useDeploymentMap, useModelViews, useProviderMap, useRouteMap } from '../hooks';
 import {
   overridePrice,
@@ -359,7 +360,10 @@ export function ModelDetail({ view, defaults = [], onEdit, onOpenModel }: ModelD
               {STATUS_LABEL[status]}
             </span>
             {view.tier ? <span>· {tierLabel(view.tier)} tier</span> : null}
-            <span>· {MODALITY_LABEL[view.modality]}</span>
+            <span>
+              ·{' '}
+              {operationDisplayLabels(view.operations).join(', ') || MODALITY_LABEL[view.modality]}
+            </span>
             {view.providers.map((p) => (
               <span key={p} className="flex items-center gap-1.5">
                 · <ProviderMark type={providerType(p)} /> {p}

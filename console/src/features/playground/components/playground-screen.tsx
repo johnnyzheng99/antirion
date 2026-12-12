@@ -13,7 +13,7 @@ import { ModelMark } from '@/components/ui/marks';
 import { Banner, InlineError } from '@/components/ui/states';
 import type { ProjectResource } from '@/lib/api/types';
 
-import { useModelViews, useProviderMap } from '@/features/models/hooks';
+import { useDeploymentMap, useModelViews, useProviderMap } from '@/features/models/hooks';
 import { useCatalog, useModels } from '@/features/models/store';
 import { storedBody } from '@/features/request-log/transcript';
 
@@ -136,8 +136,15 @@ function Playground() {
   const loadCatalog = useCatalog((s) => s.loadCatalog);
   const views = useModelViews();
   const providers = useProviderMap();
+  const deployments = useDeploymentMap();
+  const capabilities = useCatalog((s) => s.capabilities);
 
-  const endpointViews = playgroundModelsForEndpoint(views, editor.composer.endpoint);
+  const endpointViews = playgroundModelsForEndpoint(
+    views,
+    editor.composer.endpoint,
+    capabilities,
+    deployments,
+  );
   const fallbackModel =
     endpointViews.find((v) => v.enabled)?.name ?? endpointViews[0]?.name ?? views.find((v) => v.enabled)?.name ?? '';
   const composer: Composer = editor.composer.model
@@ -157,10 +164,10 @@ function Playground() {
 
   useEffect(() => {
     if (editor.composer.endpoint !== 'decisions' || views.length === 0) return;
-    const next = defaultModelForEndpoint(views, 'decisions', editor.composer.model);
+    const next = defaultModelForEndpoint(views, 'decisions', editor.composer.model, capabilities, deployments);
     if (next === editor.composer.model) return;
     setEditor((e) => ({ ...e, composer: { ...e.composer, model: next } }));
-  }, [editor.composer.endpoint, editor.composer.model, views]);
+  }, [editor.composer.endpoint, editor.composer.model, views, capabilities, deployments]);
 
   useEffect(() => {
     if (started.current) return;
@@ -214,7 +221,7 @@ function Playground() {
 
   const modelOptions: SelectOption[] = useMemo(
     () =>
-      playgroundModelsForEndpoint(views, composer.endpoint).map((v) => {
+      playgroundModelsForEndpoint(views, composer.endpoint, capabilities, deployments).map((v) => {
         return {
           value: v.name,
           label: v.name,
@@ -231,7 +238,7 @@ function Playground() {
           ...(v.enabled ? {} : { disabled: true }),
         };
       }),
-    [views, composer.endpoint],
+    [views, composer.endpoint, capabilities, deployments],
   );
   const projectOptions: SelectOption[] = (projects ?? []).map((p) => ({
     value: p.name,
@@ -250,7 +257,7 @@ function Playground() {
     setComposer({
       ...composer,
       endpoint,
-      model: defaultModelForEndpoint(views, endpoint, composer.model),
+      model: defaultModelForEndpoint(views, endpoint, composer.model, capabilities, deployments),
       stream: endpointAllowsStream(endpoint),
       maxTokens: endpoint === 'messages' && !composer.maxTokens ? '1024' : composer.maxTokens,
     });

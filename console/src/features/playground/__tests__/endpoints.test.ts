@@ -31,6 +31,7 @@ function view(partial: Partial<ModelView> & Pick<ModelView, 'name'>): ModelView 
     upstream: [],
     aliases: [],
     modality: 'other',
+    operations: [],
     context: null,
     ...partial,
   };

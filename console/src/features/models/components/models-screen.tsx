@@ -32,6 +32,7 @@ import { PlaygroundLink } from '@/features/playground/components/playground-link
 import { AddProviderDrawer } from '@/features/providers/components/add-provider-drawer';
 
 import { formatContext, MODALITY_LABEL } from '../catalog';
+import { operationDisplayLabels } from '../operations';
 import {
   filterModels,
   hasState,
@@ -47,6 +48,7 @@ import {
 import { exportPricing, useCatalog, useModels } from '../store';
 import {
   type Modality,
+  modalityMatchesFilter,
   type ModelView,
   rate,
   statusOf,
@@ -102,9 +104,10 @@ function ModelRow({ view, starred, defaults }: { view: ModelView; starred: boole
     view.modality,
     tokenPrice.unit,
   );
+  const capabilityLine = operationDisplayLabels(view.operations).join(', ');
   const facts = [
     view.name,
-    MODALITY_LABEL[view.modality],
+    capabilityLine || MODALITY_LABEL[view.modality],
     view.context !== null ? `${formatContext(view.context)} ctx` : null,
   ].filter(Boolean);
   return (
@@ -256,7 +259,13 @@ export function ModelsScreen() {
   const count = (pred: (v: ModelView) => boolean) => views.filter(pred).length;
   const noProviders = providersSlot.data !== null && providers.size === 0;
   const labels = [...new Set(views.flatMap((v) => v.model.spec.labels ?? []))].sort();
-  const modalities = [...new Set(views.map((v) => v.modality))];
+  const modalities = [
+    ...new Set(
+      (Object.keys(MODALITY_LABEL) as Modality[]).filter((m) =>
+        views.some((v) => modalityMatchesFilter(v.operations, m)),
+      ),
+    ),
+  ];
   const defaultsOf = (name: string) =>
     Object.entries(routing?.spec.default_models ?? {})
       .filter(([, m]) => m === name)
@@ -426,12 +435,10 @@ export function ModelsScreen() {
                       value={filters.modality}
                       onChange={(v) => url.set({ modality: v })}
                       emptyOption="All modalities"
-                      options={(Object.keys(MODALITY_LABEL) as Modality[])
-                        .filter((m) => modalities.includes(m))
-                        .map((m) => ({
-                          value: m,
-                          label: `${MODALITY_LABEL[m]} (${count((v) => v.modality === m)})`,
-                        }))}
+                      options={modalities.map((m) => ({
+                        value: m,
+                        label: `${MODALITY_LABEL[m]} (${count((v) => modalityMatchesFilter(v.operations, m))})`,
+                      }))}
                       className="h-7"
                     />
                   </div>

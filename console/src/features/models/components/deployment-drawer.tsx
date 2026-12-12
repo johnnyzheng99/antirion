@@ -40,6 +40,7 @@ import {
   type TriState,
 } from '../deployment-form';
 import { deploymentNameFor } from '../form';
+import { effectiveOperations, OPERATION_CLASSES, OPERATION_LABEL, operationDisplayLabels } from '../operations';
 import { saveDeployment, useCatalog } from '../store';
 
 /** A titled group of the drawer's fields, split by a hairline. */
@@ -257,6 +258,8 @@ export function DeploymentDrawer({
     });
   const others = otherCapabilities(deployment?.spec ?? null);
   const unit = `USD per ${tokenPrice.unit} tokens`;
+  const inferredOperations = effectiveOperations(effective, values.model.trim() || undefined);
+  const operationOptions = OPERATION_CLASSES.map((op) => ({ value: op, label: OPERATION_LABEL[op] }));
   const more = PRICE_FIELDS.filter((p) => !p.main);
   const moreSet = more.filter((p) => values.price[p.field] !== '').length;
 
@@ -586,6 +589,33 @@ export function DeploymentDrawer({
               </Field>
             ))}
           </div>
+          <Field
+            label="Endpoints served"
+            optional
+            hint="Which playground APIs this deployment answers, when the provider catalog is wrong or incomplete."
+          >
+            <div className="flex flex-col gap-3">
+              <Switch
+                label="Set operations explicitly"
+                checked={values.operationsOverride}
+                onChange={(on) => set('operationsOverride', on)}
+              />
+              {values.operationsOverride ? (
+                <MultiSelect
+                  noun="operation"
+                  placeholder="Chat, Embeddings, Speech-to-text, …"
+                  options={operationOptions}
+                  value={values.operations}
+                  onChange={(v) => set('operations', [...v])}
+                />
+              ) : (
+                <p className="text-caption text-muted">
+                  From provider and upstream model:{' '}
+                  {operationDisplayLabels(inferredOperations).join(', ') || OPERATION_LABEL.generate}
+                </p>
+              )}
+            </div>
+          </Field>
         </Group>
 
         <Group

@@ -5,6 +5,7 @@ import type { FieldErrors } from '@/lib/validation';
 import { headerErrors, headerMap, type HeaderRow, headerRows } from '@/features/mcp/fields';
 
 import { fromPerMillion, toPerMillion } from './catalog';
+import { OPERATION_CLASSES, type OperationClass } from './operations';
 
 /**
  * The deployment editor's form: every field of a deployment a person sets, read from its spec and
@@ -87,6 +88,9 @@ export interface DeploymentValues {
   paramsOverrides: string;
   flags: Record<CapabilityFlag, TriState>;
   numbers: Record<CapabilityNumber, string>;
+  /** When true, `capabilities.operations` is written from `operations`. */
+  operationsOverride: boolean;
+  operations: OperationClass[];
   limits: LimitRow[];
   price: Record<PriceField, string>;
 }
@@ -145,6 +149,10 @@ export function fromDeploymentSpec(
       CapabilityNumber,
       string
     >,
+    operationsOverride: Array.isArray(caps.operations) && caps.operations.length > 0,
+    operations: Array.isArray(caps.operations)
+      ? caps.operations.filter((o): o is OperationClass => typeof o === 'string' && OPERATION_CLASSES.includes(o as OperationClass))
+      : [],
     limits: Object.entries(limits).map(([key, l]) => ({
       original: key,
       name: key,
@@ -219,7 +227,7 @@ export function toDeploymentSpec(
     put(out, 'params', Object.keys(params).length > 0 ? params : undefined);
   }
 
-  if (changed('flags') || changed('numbers')) {
+  if (changed('flags') || changed('numbers') || changed('operationsOverride') || changed('operations')) {
     const caps: Json = { ...(isRecord(out.capabilities) ? out.capabilities : {}) };
     for (const f of CAPABILITY_FLAGS) {
       if (v.flags[f.name] === init.flags[f.name]) continue;
@@ -228,6 +236,13 @@ export function toDeploymentSpec(
     for (const n of CAPABILITY_NUMBERS) {
       if (v.numbers[n.name] === init.numbers[n.name]) continue;
       put(caps, n.name, v.numbers[n.name].trim() ? Number(v.numbers[n.name]) : undefined);
+    }
+    if (!same(v.operationsOverride, init.operationsOverride) || !same(v.operations, init.operations)) {
+      put(
+        caps,
+        'operations',
+        v.operationsOverride && v.operations.length > 0 ? v.operations : undefined,
+      );
     }
     put(out, 'capabilities', Object.keys(caps).length > 0 ? caps : undefined);
   }
@@ -354,6 +369,7 @@ export function otherCapabilities(spec: DeploymentSpec | null): number {
   if (!isRecord(caps)) return 0;
   const shown = new Set<string>([
     ...CAPABILITY_FLAGS.map((f) => f.name),
+    'operations',
     ...CAPABILITY_NUMBERS.map((n) => n.name),
   ]);
   return Object.keys(caps).filter((k) => !shown.has(k)).length;
