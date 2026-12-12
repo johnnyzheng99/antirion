@@ -24,6 +24,8 @@ pub struct ModelRt {
     pub named_route: bool,
     /// Alias names, in name order.
     pub aliases: Vec<String>,
+    /// Aliases of a wildcard Model with `show_in_model_list`, for GET /v1/models.
+    pub catalog_aliases: Vec<String>,
     pub wildcard: bool,
     /// The admin-set tier label.
     pub tier: Option<String>,

@@ -41,13 +41,13 @@ export const resourceName = z
   .max(63, 'At most 63 characters')
   .regex(/^[a-z0-9][a-z0-9_-]*$/, 'Lowercase letters, digits, - and _; start with a letter or digit');
 
-/** Model names allow dots, slashes and colons (`gpt-4o`, `meta/llama-3.1:8b`). */
+/** Model names allow dots, slashes, colons and wildcards (`gpt-4o`, `meta/llama-3.1:8b`, `*`). */
 export const modelName = z
   .string()
   .trim()
   .min(1, 'Required')
   .max(128, 'At most 128 characters')
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/, 'Letters, digits and . _ : / -');
+  .regex(/^[A-Za-z0-9*][A-Za-z0-9._:/*-]*$/, 'Letters, digits and . _ : / - *');
 
 export const cidr = z
   .string()

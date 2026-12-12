@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../api/client';
 import { toCsv } from '../csv';
-import { cidr, money, resourceName, serverFieldErrors, splitList, validate } from '../validation';
+import { cidr, modelName, money, resourceName, serverFieldErrors, splitList, validate } from '../validation';
 
 describe('csv', () => {
   it('writes RFC 4180 with quoting and CRLF', () => {
@@ -22,6 +22,8 @@ describe('validation', () => {
   it('checks resource names, money and CIDRs', () => {
     expect(resourceName.safeParse('ci-bot').success).toBe(true);
     expect(resourceName.safeParse('CI Bot').success).toBe(false);
+    expect(modelName.safeParse('*').success).toBe(true);
+    expect(modelName.safeParse('cloud/chat-balanced').success).toBe(true);
     expect(money.safeParse('2.50').success).toBe(true);
     expect(money.safeParse('-1').success).toBe(false);
     expect(cidr.safeParse('10.0.0.0/8').success).toBe(true);

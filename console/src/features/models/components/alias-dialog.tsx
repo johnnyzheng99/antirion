@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { Button, IconButton } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { Combobox, Field, Input, MultiSelect } from '@/components/ui/form';
+import { Combobox, Field, Input, MultiSelect, Switch } from '@/components/ui/form';
 import { CancelButton, Dialog } from '@/components/ui/overlay';
 import { InlineError } from '@/components/ui/states';
 import { modelOption } from '@/components/ui/marks';
@@ -99,13 +99,18 @@ export function withAlias(
   spec: ModelSpec,
   previous: string | null,
   name: string,
-  fields: { description: string; owner: string; params?: { value: AliasParams | undefined } },
+  fields: {
+    description: string;
+    owner: string;
+    showInModelList?: boolean;
+    params?: { value: AliasParams | undefined };
+  },
 ): ModelSpec {
   const aliases: Aliases = Object.fromEntries(
     Object.entries(spec.aliases ?? {}).filter(([k]) => k !== previous),
   );
   const kept = previous ? spec.aliases?.[previous] : undefined;
-  const { description: _d, owner: _o, ...rest } = kept ?? {};
+  const { description: _d, owner: _o, show_in_model_list: _l, ...rest } = kept ?? {};
   if (fields.params) {
     delete rest.params;
     if (fields.params.value) rest.params = fields.params.value;
@@ -114,6 +119,7 @@ export function withAlias(
     ...rest,
     ...(fields.description.trim() ? { description: fields.description.trim() } : {}),
     ...(fields.owner ? { owner: fields.owner } : {}),
+    ...(fields.showInModelList ? { show_in_model_list: true } : {}),
   };
   return { ...spec, aliases };
 }
@@ -237,10 +243,12 @@ export function AliasDialog({
   }));
   const [rows, setRows] = useState<ParamRow[]>(initialParams.rows);
   const [remove, setRemove] = useState<string[]>(initialParams.remove);
+  const [showInModelList, setShowInModelList] = useState(existing?.show_in_model_list ?? false);
+  const wildcardParent = target.includes('*');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const edited = useEdited({ target, name, description, owner, rows, remove });
+  const edited = useEdited({ target, name, description, owner, rows, remove, showInModelList });
   const taken = {
     models: models.map((m) => m.name),
     aliases: models.flatMap((m) => Object.keys(m.spec.aliases ?? {})),
@@ -264,6 +272,7 @@ export function AliasDialog({
         withAlias(current.spec, alias, name, {
           description,
           owner,
+          showInModelList: wildcardParent && showInModelList,
           ...(paramsChanged ? { params: { value: paramsOf(rows, remove) } } : {}),
         }),
       );
@@ -303,16 +312,18 @@ export function AliasDialog({
         }}
       >
         <InlineError error={error} />
-        <Field label="Alias" error={errors.name} hint="Apps send this name in the model field.">
-          <Input mono value={name} onChange={(e) => setName(e.target.value)} data-autofocus />
-        </Field>
         {model === null ? (
-          <Field label="Model" error={errors.model}>
+          <Field
+            label="Model"
+            error={errors.model}
+            hint="Choose the catch-all * model to expose virtual route names on GET /v1/models."
+          >
             <Combobox
               value={target}
               onChange={setTarget}
               emptyOption="Select a model"
               options={models.map((m) => modelOption(m))}
+              data-autofocus
             />
           </Field>
         ) : (
@@ -320,12 +331,32 @@ export function AliasDialog({
             Model <span className="mono text-fg">{model}</span>
           </p>
         )}
+        <Field label="Alias" error={errors.name} hint="Apps send this name in the model field.">
+          <Input
+            mono
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            data-autofocus={model !== null}
+          />
+        </Field>
         <Field label="Description" optional>
           <Input value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <Field label="Owner" optional hint="The team that answers for this alias.">
           <Combobox value={owner} onChange={setOwner} emptyOption="No owner" options={teams} />
         </Field>
+        {wildcardParent ? (
+          <Field
+            label="Show in model list"
+            hint="Include this name on GET /v1/models. Required for wildcard models: the catch-all name itself is never listed."
+          >
+            <Switch
+              checked={showInModelList}
+              onChange={setShowInModelList}
+              label={showInModelList ? 'Listed for clients' : 'Not listed'}
+            />
+          </Field>
+        ) : null}
         <ParamsEditor
           rows={rows}
           remove={remove}

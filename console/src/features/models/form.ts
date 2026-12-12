@@ -47,15 +47,15 @@ const optionalMoney = z
   .trim()
   .refine((v) => v === '' || /^\d+(\.\d{1,9})?$/.test(v), 'Enter a price in US dollars, e.g. 2.50');
 
-/** The name apps send (`gpt-4o`, `meta/llama-3.1:8b`), with errors that say what to type. */
+/** The name apps send (`gpt-4o`, `meta/llama-3.1:8b`, or a wildcard `*`), with errors that say what to type. */
 const modelName = z
   .string()
   .trim()
   .min(1, 'Enter the name apps will send, e.g. gpt-4o-mini')
   .max(128, 'Use at most 128 characters')
   .regex(
-    /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/,
-    'Use letters, digits and . _ : / - only, starting with a letter or digit',
+    /^[A-Za-z0-9*][A-Za-z0-9._:/*-]*$/,
+    'Use letters, digits and . _ : / - * only, starting with a letter, digit or *',
   );
 
 const labelList = z

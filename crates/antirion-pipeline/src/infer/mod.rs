@@ -266,13 +266,14 @@ async fn pipeline(
     let (mut target, resolved) = downgraded(cx, key, &tags, end_user.as_deref(), endpoint, target, resolved);
     let Resolution {
         mut model_name,
+        policy_model,
         policy_route,
         route: mut route_rt,
         mut alias,
         mut captures,
         known,
     } = resolved;
-    let policies = policy::Levels::new(&snap, key, &model_name, policy_route.as_deref());
+    let policies = policy::Levels::new(&snap, key, &policy_model, policy_route.as_deref());
     let chat_endpoint;
     let endpoint = if endpoint.id == "completions"
         && crate::completions::enabled(&policies.effective("translation"))
@@ -685,7 +686,7 @@ async fn pipeline(
         stream_policy,
         client_content_type: parts.headers.get(CONTENT_TYPE).cloned(),
         client_headers: &parts.headers,
-        rules: crate::egress::rules(cx, key, policy_route.as_deref(), &model_name),
+        rules: crate::egress::rules(cx, key, policy_route.as_deref(), &policy_model),
         input_estimate: e_in,
         cache: cache_slot,
         prompt_cache,
@@ -853,7 +854,7 @@ async fn pipeline(
             stream_policy: StreamPolicy::new(&snap, &effective("streaming")),
             client_content_type: parts.headers.get(CONTENT_TYPE).cloned(),
             client_headers: &parts.headers,
-            rules: crate::egress::rules(cx, key, policy_route.as_deref(), &model_name),
+            rules: crate::egress::rules(cx, key, policy_route.as_deref(), &policy_model),
             input_estimate: e_in,
             cache: None,
             prompt_cache: None,

@@ -90,7 +90,7 @@ fn segment(snap: &Snapshot, key: &KeyRt, name: &str, kind: &str) -> Result<Segme
         return Err("unknown");
     }
     let r = resolution(snap, name, &target).map_err(|_| "unknown")?;
-    let base = Levels::new(snap, key, &r.model_name, r.policy_route.as_deref()).effective("resilience");
+    let base = Levels::new(snap, key, &r.policy_model, r.policy_route.as_deref()).effective("resilience");
     Ok(Segment {
         label: format!("{kind}@{}", r.model_name),
         model: r.model_name,

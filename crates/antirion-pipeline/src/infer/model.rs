@@ -131,7 +131,11 @@ pub(crate) fn route_disabled(requested: &str) -> GatewayError {
 
 /// What the requested name resolved to, for routing.
 pub(crate) struct Resolution {
+    /// The Model name recorded on the request: what the client sent for wildcards and aliases,
+    /// otherwise the catalog Model name.
     pub(crate) model_name: String,
+    /// The catalog Model whose `models.<name>` policies apply.
+    pub(crate) policy_model: String,
     /// The named route whose policies apply (none for an inline target).
     pub(crate) policy_route: Option<String>,
     pub(crate) route: Arc<RouteRt>,
@@ -158,8 +162,11 @@ pub(crate) fn resolution(
                     Message::built(format!("The model `{requested}` has no route.")),
                 )
             })?;
+            let policy_model = model.name.clone();
+            let model_name = public_model_name(requested, &policy_model, resolved.via);
             Resolution {
-                model_name: model.name.clone(),
+                model_name,
+                policy_model,
                 policy_route: model.named_route.then(|| model.route.clone()),
                 route,
                 alias: resolved.alias_params.clone(),
@@ -170,13 +177,40 @@ pub(crate) fn resolution(
                     .collect(),
             }
         }
-        Target::Direct(d) => Resolution {
-            model_name: requested.to_owned(),
-            policy_route: None,
-            route: Arc::new(RouteRt::direct(requested, &d.provider.name, &d.model)),
-            alias: None,
-            captures: None,
-            known: vec![Arc::clone(d)],
-        },
+        Target::Direct(d) => {
+            let name = requested.to_owned();
+            Resolution {
+                model_name: name.clone(),
+                policy_model: name,
+                policy_route: None,
+                route: Arc::new(RouteRt::direct(requested, &d.provider.name, &d.model)),
+                alias: None,
+                captures: None,
+                known: vec![Arc::clone(d)],
+            }
+        }
     })
+}
+
+/// The Model name carried on the request log and spend ledger.
+fn public_model_name(requested: &str, catalog: &str, via: &str) -> String {
+    match via {
+        "wildcard" | "alias" => requested.to_owned(),
+        _ => catalog.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn public_model_name_for_wildcard_and_alias() {
+        assert_eq!(
+            public_model_name("cloud/chat-balanced", "*", "wildcard"),
+            "cloud/chat-balanced"
+        );
+        assert_eq!(public_model_name("fast", "gpt-4o", "alias"), "fast");
+        assert_eq!(public_model_name("gpt-4o", "gpt-4o", "exact"), "gpt-4o");
+    }
 }

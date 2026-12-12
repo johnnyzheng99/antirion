@@ -5788,6 +5788,11 @@
               },
               "owner": {
                 "$ref": "#/$defs/TenantName"
+              },
+              "show_in_model_list": {
+                "type": "boolean",
+                "default": false,
+                "description": "When the parent Model is a wildcard, list this alias on GET /v1/models. For ordinary Models, public aliases are always listed and this field is ignored."
               }
             },
             "additionalProperties": false

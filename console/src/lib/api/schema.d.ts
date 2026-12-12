@@ -8129,6 +8129,7 @@ export interface components {
                     params?: components["schemas"]["NodeParams"];
                     description?: string;
                     owner?: components["schemas"]["TenantName"];
+                    show_in_model_list?: boolean;
                 };
             };
             description?: string;

@@ -128,6 +128,14 @@ describe('model edits beyond the basics', () => {
     ).toEqual({});
     expect(paramCount(spec.aliases.chat.params)).toBe(2);
     expect(
+      withAlias(
+        { route: 'r', aliases: {} },
+        null,
+        'cloud/chat',
+        { description: '', owner: '', showInModelList: true },
+      ).aliases?.['cloud/chat'],
+    ).toEqual({ show_in_model_list: true });
+    expect(
       paramsError(
         [
           { key: 'a', value: '1' },

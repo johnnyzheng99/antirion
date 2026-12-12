@@ -272,18 +272,21 @@ impl RoutingSnapshot {
         self.routes.get(name).or_else(|| self.model_routes.get(name))
     }
 
-    /// The names a client may list: every public, enabled, non-wildcard Model and its aliases.
+    /// The names a client may list: every public, enabled Model and its aliases. Wildcard Models
+    /// are omitted; only their aliases with `show_in_model_list` appear.
     #[must_use]
     pub fn listed(&self) -> Vec<(&str, &Arc<ModelRt>)> {
         let mut out = Vec::new();
-        for m in self
-            .models
-            .values()
-            .filter(|m| m.enabled && m.public && !m.wildcard)
-        {
-            out.push((m.name.as_str(), m));
-            for a in &m.aliases {
-                out.push((a.as_str(), m));
+        for m in self.models.values().filter(|m| m.enabled && m.public) {
+            if m.wildcard {
+                for a in &m.catalog_aliases {
+                    out.push((a.as_str(), m));
+                }
+            } else {
+                out.push((m.name.as_str(), m));
+                for a in &m.aliases {
+                    out.push((a.as_str(), m));
+                }
             }
         }
         out
@@ -548,6 +551,7 @@ pub fn compile(doc: &Value) -> Result<RoutingSnapshot, Vec<ConfigError>> {
             );
         }
         let mut aliases = Vec::new();
+        let mut catalog_aliases = Vec::new();
         for (alias, spec) in m.get("aliases").and_then(Value::as_object).into_iter().flatten() {
             let aat = at.key("aliases").key(alias);
             if alias.contains('*') {
@@ -580,6 +584,9 @@ pub fn compile(doc: &Value) -> Result<RoutingSnapshot, Vec<ConfigError>> {
                 (name.clone(), Params::from_value(spec.get("params"))),
             );
             aliases.push(alias.clone());
+            if wildcard && spec.get("show_in_model_list").and_then(Value::as_bool) == Some(true) {
+                catalog_aliases.push(alias.clone());
+            }
         }
         if wildcard && let Some(w) = Wildcard::new(name, name) {
             out.wildcards.push(w);
@@ -596,6 +603,7 @@ pub fn compile(doc: &Value) -> Result<RoutingSnapshot, Vec<ConfigError>> {
             route: route_name.unwrap_or(name).to_owned(),
             named_route: route_name.is_some(),
             aliases,
+            catalog_aliases,
             wildcard,
             tier: m.get("tier").and_then(Value::as_str).map(str::to_owned),
             labels: m
@@ -648,6 +656,29 @@ mod tests {
         let via = s.resolve("via").unwrap();
         assert_eq!(s.route_of(&via.model).map(|r| r.tree.name.as_str()), Some("r"));
         assert_eq!(s.listed().len(), 3);
+    }
+
+    #[test]
+    fn wildcard_lists_advertised_aliases_only() {
+        let doc = json!({
+            "deployments": {"a": {}},
+            "models": {
+                "*": {
+                    "route": "r",
+                    "aliases": {
+                        "cloud/chat": {"show_in_model_list": true},
+                        "hidden": {}
+                    }
+                },
+                "plain": {"target": "a", "aliases": {"fast": {}}}
+            },
+            "routes": {"r": {"tree": "a"}}
+        });
+        let s = compile(&doc).unwrap();
+        let names: Vec<&str> = s.listed().into_iter().map(|(n, _)| n).collect();
+        assert_eq!(names, ["cloud/chat", "plain", "fast"]);
+        assert!(s.resolve("cloud/chat").is_some());
+        assert!(!names.contains(&"*"));
     }
 
     #[test]

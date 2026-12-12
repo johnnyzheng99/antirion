@@ -259,4 +259,22 @@ describe('Add route', () => {
     await userEvent.click(within(drawer).getByRole('button', { name: 'Add route' }));
     expect(await within(drawer).findByText('Select a shared route')).toBeInTheDocument();
   });
+
+  it('allows a catch-all wildcard name', async () => {
+    const posted: unknown[] = [];
+    server.use(
+      http.post('*/admin/v1/models', async ({ request }) => {
+        const body = (await request.json()) as { name: string; spec: unknown };
+        posted.push(body);
+        return HttpResponse.json({ ...body, metadata: meta }, { status: 201 });
+      }),
+    );
+    const drawer = setupRoute([{ name: 'api-policy', spec: { tree: 'dep-a' }, metadata: meta }]);
+    await pickOption(within(drawer).getByRole('combobox', { name: /^Shared route/ }), /^api-policy/);
+    await userEvent.clear(within(drawer).getByLabelText(/^Name/));
+    await userEvent.type(within(drawer).getByLabelText(/^Name/), '*');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Add route' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect((posted[0] as { name: string }).name).toBe('*');
+  });
 });
