@@ -15,6 +15,9 @@ export interface AddModelValues {
   route: string;
   provider: string;
   upstreamModel: string;
+  /** One gateway model or several upstream ids from the same provider. */
+  addQuantity: 'one' | 'many';
+  upstreamModels: string[];
   tier: string;
   lifecycle: 'ga' | 'preview' | 'restricted';
   labels: string;
@@ -32,6 +35,8 @@ export const EMPTY_ADD_MODEL: AddModelValues = {
   route: '',
   provider: '',
   upstreamModel: '',
+  addQuantity: 'one',
+  upstreamModels: [],
   tier: 'balanced',
   lifecycle: 'ga',
   labels: '',
@@ -81,6 +86,8 @@ export const addModelSchema = z
     route: z.string(),
     provider: z.string(),
     upstreamModel: z.string().trim(),
+    addQuantity: z.enum(['one', 'many']),
+    upstreamModels: z.array(z.string()),
     tier: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Select a tier'),
     lifecycle: z.enum(['ga', 'preview', 'restricted']),
     labels: labelList,
@@ -96,18 +103,30 @@ export const addModelSchema = z
       ctx.addIssue({ code: 'custom', path: ['existingDeployment'], message: 'Select a deployment' });
     if (v.deploymentMode === 'new') {
       if (!v.provider) ctx.addIssue({ code: 'custom', path: ['provider'], message: 'Select a provider' });
-      if (!v.upstreamModel)
-        ctx.addIssue({
-          code: 'custom',
-          path: ['upstreamModel'],
-          message: 'Enter the model ID the provider uses, e.g. gpt-4o-mini',
-        });
-      if ((v.inputPrice === '') !== (v.outputPrice === ''))
-        ctx.addIssue({
-          code: 'custom',
-          path: ['outputPrice'],
-          message: 'Set both prices, or leave both blank to use list prices',
-        });
+      if (v.addQuantity === 'many') {
+        const ids = [...new Set(v.upstreamModels.map((s) => s.trim()).filter(Boolean))];
+        if (ids.length === 0)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['upstreamModels'],
+            message: 'Select at least one provider model',
+          });
+        return;
+      }
+      {
+        if (!v.upstreamModel)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['upstreamModel'],
+            message: 'Enter the model ID the provider uses, e.g. gpt-4o-mini',
+          });
+        if ((v.inputPrice === '') !== (v.outputPrice === ''))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['outputPrice'],
+            message: 'Set both prices, or leave both blank to use list prices',
+          });
+      }
     }
   });
 

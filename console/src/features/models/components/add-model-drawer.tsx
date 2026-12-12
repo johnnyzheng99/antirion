@@ -22,6 +22,7 @@ import type { ProviderModel } from '@/features/providers/api';
 import { contextText, useProviderModels } from '@/features/providers/models';
 import { formatMoney, type TokenUnit } from '@/lib/format';
 
+import { addManyModels, dedupeUpstreams, planAddManyRows } from '../add-many';
 import {
   type AddModelValues,
   addModelSchema,
@@ -117,6 +118,7 @@ export function AddModelDrawer({
   const [error, setError] = useState<unknown>(null);
   const teamOptions = useTeamOptions(values.lifecycle !== 'ga');
   const [busy, setBusy] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const edited = useEdited(values);
   const [addingProvider, setAddingProvider] = useState(false);
   const providersSlot = useCatalog((s) => s.providers);
@@ -240,8 +242,29 @@ export function AddModelDrawer({
   const catalogPrice = useEffectivePrice(priced || undefined);
   const tokenPrice = useTokenPrice();
 
+  const manyMode = !routeMode && values.deploymentMode === 'new' && values.addQuantity === 'many';
+  const manyRows = useMemo(
+    () =>
+      manyMode
+        ? planAddManyRows(values.provider, values.upstreamModels, deployments, models)
+        : [],
+    [manyMode, values.provider, values.upstreamModels, deployments, models],
+  );
+  const manyCount = dedupeUpstreams(values.upstreamModels).length;
+  const manyWillAdd = manyRows.filter((r) => !r.skipReason).length;
+
   async function submit() {
-    const result = validate(addModelSchema, values);
+    const validateValues =
+      values.addQuantity === 'many' && values.deploymentMode === 'new'
+        ? {
+            ...values,
+            name:
+              modelNameFor(values.provider, dedupeUpstreams(values.upstreamModels)[0] ?? '') ||
+              'pending/placeholder',
+            upstreamModel: dedupeUpstreams(values.upstreamModels)[0] ?? 'placeholder',
+          }
+        : values;
+    const result = validate(addModelSchema, validateValues);
     if (!result.ok) {
       setErrors(result.errors);
       return;
@@ -251,6 +274,39 @@ export function AddModelDrawer({
     setError(null);
     const v = result.data;
     try {
+      if (v.addQuantity === 'many' && v.deploymentMode === 'new' && !routeMode) {
+        setBatchProgress({ done: 0, total: manyWillAdd });
+        const outcome = await addManyModels({
+          values: v,
+          upstreams: v.upstreamModels,
+          catalogItems: modelsEntry?.list?.items,
+          deployments,
+          models,
+          unit: tokenPrice.unit,
+          onProgress: (done, total) => setBatchProgress({ done, total }),
+        });
+        setBatchProgress(null);
+        const parts = [
+          outcome.added.length > 0 ? `${outcome.added.length} added` : null,
+          outcome.skipped.length > 0 ? `${outcome.skipped.length} skipped` : null,
+          outcome.failed.length > 0 ? `${outcome.failed.length} failed` : null,
+        ].filter(Boolean);
+        if (outcome.added.length === 0 && outcome.failed.length > 0) {
+          setError(outcome.failed[0]?.error);
+          notify('error', 'No models were added', describeBatch(outcome));
+          return;
+        }
+        notify(
+          'success',
+          outcome.added.length === 1 ? 'Model added' : `${outcome.added.length} models added`,
+          parts.join(' · ') || 'Done',
+        );
+        if (outcome.added[0]) onAdded(outcome.added[0]);
+        setValues(initial);
+        setPrefilled(null);
+        onClose();
+        return;
+      }
       const existing = v.deploymentMode === 'existing' ? v.existingDeployment : (reuse?.name ?? null);
       await addModel({
         name: v.name,
@@ -268,7 +324,6 @@ export function AddModelDrawer({
                       price: {
                         input: toPerMillion(v.inputPrice, tokenPrice.unit),
                         output: toPerMillion(v.outputPrice, tokenPrice.unit),
-                        // The catalog's cached-read price comes along while its prices are kept.
                         ...(usesCatalog && catalog.cacheRead ? { cache_read: catalog.cacheRead } : {}),
                       },
                     }
@@ -286,7 +341,16 @@ export function AddModelDrawer({
       setErrors(serverFieldErrors(e, `models.${v.name}`));
     } finally {
       setBusy(false);
+      setBatchProgress(null);
     }
+  }
+
+  function describeBatch(outcome: Awaited<ReturnType<typeof addManyModels>>): string {
+    const lines = [
+      ...outcome.skipped.map((s) => `${s.upstream}: ${s.reason}`),
+      ...outcome.failed.map((f) => `${f.upstream}: failed`),
+    ];
+    return lines.slice(0, 3).join('; ');
   }
 
   const noProviders = providersSlot.data !== null && providers.length === 0;
@@ -308,7 +372,15 @@ export function AddModelDrawer({
           <>
             <CancelButton />
             <Button variant="primary" busy={busy} onClick={() => void submit()}>
-              {routeMode ? 'Add route' : 'Add model'}
+              {routeMode
+                ? 'Add route'
+                : manyMode
+                  ? batchProgress
+                    ? `Adding ${batchProgress.done} of ${batchProgress.total}…`
+                    : manyWillAdd > 0
+                      ? `Add ${manyWillAdd} models`
+                      : 'Add models'
+                  : 'Add model'}
             </Button>
           </>
         }
@@ -362,9 +434,38 @@ export function AddModelDrawer({
                 />
               ) : null}
               {values.deploymentMode === 'new' ? (
+                <>
+                  <Segmented<'one' | 'many'>
+                    label="How many"
+                    value={values.addQuantity}
+                    onChange={(q) =>
+                      setValues((prev) => ({
+                        ...prev,
+                        addQuantity: q,
+                        ...(q === 'one'
+                          ? {
+                              upstreamModels: [],
+                              upstreamModel: prev.upstreamModels[0] ?? prev.upstreamModel,
+                              name: nameTouched
+                                ? prev.name
+                                : modelNameFor(prev.provider, prev.upstreamModels[0] ?? prev.upstreamModel),
+                            }
+                          : {
+                              upstreamModels:
+                                prev.upstreamModel.trim() !== '' ? [prev.upstreamModel.trim()] : prev.upstreamModels,
+                              upstreamModel: '',
+                            }),
+                      }))
+                    }
+                    options={[
+                      { value: 'one', label: 'One model' },
+                      { value: 'many', label: 'Several from this provider' },
+                    ]}
+                  />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
                     label="Provider"
+                    className={values.addQuantity === 'many' ? 'sm:col-span-2 sm:max-w-md' : undefined}
                     error={errors.provider}
                     required
                     aside={
@@ -386,6 +487,7 @@ export function AddModelDrawer({
                         setValues((prev) => ({
                           ...prev,
                           provider: v,
+                          upstreamModels: [],
                           name: nameTouched ? prev.name : modelNameFor(v, prev.upstreamModel),
                         }));
                         if (errors.provider) setErrors(({ provider: _p, ...rest }) => rest);
@@ -400,58 +502,95 @@ export function AddModelDrawer({
                       data-autofocus
                     />
                   </Field>
-                  <Field
-                    label="Provider’s model ID"
-                    error={errors.upstreamModel}
-                    required
-                    aside={
-                      values.provider ? (
-                        <button
-                          type="button"
-                          className="flex items-center gap-1 text-caption text-accent hover:underline disabled:text-muted disabled:no-underline"
-                          disabled={modelsEntry?.loading}
-                          onClick={() => void loadModels(values.provider, { refresh: true })}
-                        >
-                          <Icon name="refresh" size={12} />
-                          {modelsEntry?.loading ? 'Refreshing…' : 'Refresh list'}
-                        </button>
-                      ) : undefined
-                    }
-                    hint={
-                      <>
-                        {modelsEntry?.list?.error ? (
-                          <span className="block">
-                            The provider didn’t list its models, so this list comes from the catalog.
-                          </span>
-                        ) : null}
-                        {reuse
-                          ? `Uses the existing deployment ${reuse.name}.`
-                          : values.provider && values.upstreamModel
-                            ? `Creates the deployment ${deploymentNameFor(values.provider, values.upstreamModel)}.`
-                            : 'As the provider names it, e.g. gpt-4o-mini. Pick from the list or type any ID.'}
-                      </>
-                    }
-                  >
-                    <Autocomplete
-                      mono
-                      value={values.upstreamModel}
-                      onChange={setUpstream}
-                      options={modelOptions}
-                      placeholder={values.provider ? 'Search or type an ID' : undefined}
-                      noMatch="Not in the list. You can still use this ID."
-                      status={
-                        !values.provider
-                          ? 'Choose a provider to see its models.'
-                          : modelsEntry?.loading && !modelsEntry.list
-                            ? 'Loading the provider’s models…'
-                            : modelsEntry?.error && !modelsEntry.list
-                              ? 'Couldn’t load the provider’s models. You can still type an ID.'
-                              : modelOptions.length > 0
-                                ? `Prices in USD per ${tokenPriceUnit} tokens, input and output.`
-                                : undefined
+                  {values.addQuantity === 'many' ? (
+                    <Field
+                      label="Provider’s models"
+                      error={errors.upstreamModels}
+                      required
+                      className="sm:col-span-2"
+                      aside={
+                        values.provider ? (
+                          <button
+                            type="button"
+                            className="flex items-center gap-1 text-caption text-accent hover:underline disabled:text-muted disabled:no-underline"
+                            disabled={modelsEntry?.loading}
+                            onClick={() => void loadModels(values.provider, { refresh: true })}
+                          >
+                            <Icon name="refresh" size={12} />
+                            {modelsEntry?.loading ? 'Refreshing…' : 'Refresh list'}
+                          </button>
+                        ) : undefined
                       }
-                    />
-                  </Field>
+                      hint="Same tier, status and labels for each. List prices apply when the catalog has them."
+                    >
+                      <MultiSelect
+                        mono
+                        creatable
+                        noun="model"
+                        placeholder={values.provider ? 'Search the list or type an ID' : 'Choose a provider first'}
+                        disabled={!values.provider}
+                        options={modelOptions}
+                        value={values.upstreamModels}
+                        onChange={(v) => {
+                          set('upstreamModels', v);
+                          if (errors.upstreamModels) setErrors(({ upstreamModels: _m, ...rest }) => rest);
+                        }}
+                      />
+                    </Field>
+                  ) : (
+                    <Field
+                      label="Provider’s model ID"
+                      error={errors.upstreamModel}
+                      required
+                      aside={
+                        values.provider ? (
+                          <button
+                            type="button"
+                            className="flex items-center gap-1 text-caption text-accent hover:underline disabled:text-muted disabled:no-underline"
+                            disabled={modelsEntry?.loading}
+                            onClick={() => void loadModels(values.provider, { refresh: true })}
+                          >
+                            <Icon name="refresh" size={12} />
+                            {modelsEntry?.loading ? 'Refreshing…' : 'Refresh list'}
+                          </button>
+                        ) : undefined
+                      }
+                      hint={
+                        <>
+                          {modelsEntry?.list?.error ? (
+                            <span className="block">
+                              The provider didn’t list its models, so this list comes from the catalog.
+                            </span>
+                          ) : null}
+                          {reuse
+                            ? `Uses the existing deployment ${reuse.name}.`
+                            : values.provider && values.upstreamModel
+                              ? `Creates the deployment ${deploymentNameFor(values.provider, values.upstreamModel)}.`
+                              : 'As the provider names it, e.g. gpt-4o-mini. Pick from the list or type any ID.'}
+                        </>
+                      }
+                    >
+                      <Autocomplete
+                        mono
+                        value={values.upstreamModel}
+                        onChange={setUpstream}
+                        options={modelOptions}
+                        placeholder={values.provider ? 'Search or type an ID' : undefined}
+                        noMatch="Not in the list. You can still use this ID."
+                        status={
+                          !values.provider
+                            ? 'Choose a provider to see its models.'
+                            : modelsEntry?.loading && !modelsEntry.list
+                              ? 'Loading the provider’s models…'
+                              : modelsEntry?.error && !modelsEntry.list
+                                ? 'Couldn’t load the provider’s models. You can still type an ID.'
+                                : modelOptions.length > 0
+                                  ? `Prices in USD per ${tokenPriceUnit} tokens, input and output.`
+                                  : undefined
+                        }
+                      />
+                    </Field>
+                  )}
                   {noProviders && canAddProvider ? (
                     <div className="flex items-center gap-3 rounded-control border border-dashed border-line-strong px-3 py-2.5 sm:col-span-2">
                       <span className="flex-1 text-ui text-muted">
@@ -463,6 +602,31 @@ export function AddModelDrawer({
                     </div>
                   ) : null}
                 </div>
+                {manyMode && manyRows.length > 0 ? (
+                  <div className="overflow-x-auto rounded-control border border-line">
+                    <table className="w-full min-w-[420px] text-caption">
+                      <thead className="bg-canvas text-left text-muted">
+                        <tr>
+                          <th className="px-3 py-2 font-medium">Provider model</th>
+                          <th className="px-3 py-2 font-medium">Gateway name</th>
+                          <th className="px-3 py-2 font-medium">Deployment</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {manyRows.map((row) => (
+                          <tr key={row.upstream} className="border-t border-line">
+                            <td className="mono px-3 py-2 text-fg">{row.upstream}</td>
+                            <td className="mono px-3 py-2 text-fg">{row.name || '—'}</td>
+                            <td className="px-3 py-2 text-muted">
+                              {row.skipReason ?? (row.existingDeployment ?? row.createsDeployment ?? '—')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+                </>
               ) : (
                 <Field
                   label="Deployment"
@@ -486,24 +650,36 @@ export function AddModelDrawer({
               </p>
             </Section>
           )}
-          <Section title="Name">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Name" error={errors.name} required hint="Apps send this name in the model field.">
-                <Input
-                  mono
-                  value={values.name}
-                  onChange={(e) => {
-                    setNameTouched(true);
-                    set('name', e.target.value);
-                  }}
-                />
-              </Field>
+          {!manyMode ? (
+            <Section title="Name">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Name" error={errors.name} required hint="Apps send this name in the model field.">
+                  <Input
+                    mono
+                    value={values.name}
+                    onChange={(e) => {
+                      setNameTouched(true);
+                      set('name', e.target.value);
+                    }}
+                  />
+                </Field>
+                <Field label="Display name" optional error={errors.displayName}>
+                  <Input value={values.displayName} onChange={(e) => set('displayName', e.target.value)} />
+                </Field>
+              </div>
+            </Section>
+          ) : (
+            <Section title="Names">
+              <p className="text-caption text-muted">
+                Each row gets the gateway name in the table above (<span className="mono">provider/model</span>
+                ). Optional display name and description apply to every model in this batch.
+              </p>
               <Field label="Display name" optional error={errors.displayName}>
                 <Input value={values.displayName} onChange={(e) => set('displayName', e.target.value)} />
               </Field>
-            </div>
-          </Section>
-          {values.deploymentMode === 'new' && !reuse ? (
+            </Section>
+          )}
+          {values.deploymentMode === 'new' && !reuse && !manyMode ? (
             <Section title="Prices">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
