@@ -13,7 +13,7 @@ import {
   outputTokensPerSecond,
 } from '../types';
 
-function record(id: string, status: number, total: number, extra: Partial<LogRecord> = {}): LogRecord {
+function record(id: string, status: number, total: number, extra: Record<string, unknown> = {}): LogRecord {
   return {
     id,
     request_id: id,
@@ -30,7 +30,7 @@ function record(id: string, status: number, total: number, extra: Partial<LogRec
     team: 't',
     end_user: null,
     ...extra,
-  } as LogRecord;
+  } as unknown as LogRecord;
 }
 
 describe('output tokens per second', () => {
