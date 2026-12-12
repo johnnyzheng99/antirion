@@ -15,6 +15,8 @@ import { Table, Td, Th, Tr } from '@/components/ui/table';
 import { ApiError, describeError } from '@/lib/api/client';
 import { cn } from '@/lib/cn';
 import { formatCount, formatLatency, formatMoney, plural } from '@/lib/format';
+
+import { formatTtftWithTps } from '@/features/request-log/types';
 import { useProviderType } from '@/stores/provider-types';
 
 import { readout, type Run } from '../use-send';
@@ -157,7 +159,11 @@ export function ResponsePanel({ run, onContinue }: { run: Run | null; onContinue
           <Figure
             label="Time to first token"
             value={
-              figures.ttft === null ? (run.input.stream ? '—' : 'Not streamed') : formatLatency(figures.ttft)
+              figures.ttft === null
+                ? run.input.stream
+                  ? '—'
+                  : 'Not streamed'
+                : formatTtftWithTps(figures.ttft, figures.tps)
             }
           />
         </dl>

@@ -9,6 +9,8 @@ import {
   filterChips,
   filtersToQuery,
   flags,
+  formatTtftWithTps,
+  outputTokensPerSecond,
 } from '../types';
 
 function record(id: string, status: number, total: number, extra: Partial<LogRecord> = {}): LogRecord {
@@ -30,6 +32,31 @@ function record(id: string, status: number, total: number, extra: Partial<LogRec
     ...extra,
   } as LogRecord;
 }
+
+describe('output tokens per second', () => {
+  it('uses generation time after the first token', () => {
+    const r = record('s', 200, 1000, {
+      stream: {},
+      timing: { total_ms: 1000, ttft_ms: 200 },
+      usage: { input: 1, output: 40 },
+    });
+    expect(outputTokensPerSecond(r)).toBeCloseTo(50);
+    expect(formatTtftWithTps(200, outputTokensPerSecond(r))).toBe('200 ms · 50 tok/s');
+  });
+
+  it('prefers measured time per output token when present', () => {
+    const r = record('s', 200, 1000, {
+      stream: {},
+      timing: { total_ms: 1000, ttft_ms: 200, tpot_ms: 25 },
+      usage: { input: 1, output: 40 },
+    });
+    expect(outputTokensPerSecond(r)).toBe(40);
+  });
+
+  it('is null when the request was not streamed', () => {
+    expect(outputTokensPerSecond(record('u', 200, 500, { usage: { input: 1, output: 10 } }))).toBeNull();
+  });
+});
 
 describe('request log filters', () => {
   it('turns filters into contract parameters', () => {
