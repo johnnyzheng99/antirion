@@ -204,16 +204,16 @@ export function AddModelDrawer({
   const known = listedModel ?? resolved ?? null;
   const tokenPriceUnit = useTokenPrice().unit;
   const modelOptions = useMemo(() => {
-    const byId = new Map<string, ProviderModel>();
-    for (const m of modelsEntry?.list?.items ?? []) byId.set(m.id, m);
+    const byKey = new Map<string, ProviderModel>();
+    for (const m of modelsEntry?.list?.items ?? []) byKey.set(m.id.toLowerCase(), m);
     for (const d of deployments) {
       if (d.spec.provider !== values.provider) continue;
       const id = d.spec.model?.trim();
-      if (!id || byId.has(id)) continue;
-      byId.set(id, {
+      if (!id || byKey.has(id.toLowerCase())) continue;
+      byKey.set(id.toLowerCase(), {
         id,
         name: null,
-        listed_by_provider: true,
+        listed_by_provider: false,
         context_window: null,
         max_output_tokens: null,
         modalities: null,
@@ -222,7 +222,7 @@ export function AddModelDrawer({
         release_date: null,
       });
     }
-    return orderModels([...byId.values()]).map((m) => modelOption(m, tokenPriceUnit));
+    return orderModels([...byKey.values()]).map((m) => modelOption(m, tokenPriceUnit));
   }, [modelsEntry?.list?.items, tokenPriceUnit, deployments, values.provider]);
 
   // Prices from the catalog fill the fields the person hasn't typed in, and follow the model.

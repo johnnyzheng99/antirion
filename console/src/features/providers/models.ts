@@ -26,6 +26,11 @@ interface ProviderModelsState {
 
 const EMPTY: ProviderModelsEntry = { list: null, loading: false, loaded: false, error: null };
 
+/** Case-insensitive id key: providers often change casing between listing calls and saved deployments. */
+function modelIdKey(id: string): string {
+  return id.toLowerCase();
+}
+
 /** Listed models first, then the catalog's, each by id. */
 export function orderModels(items: ProviderModel[]): ProviderModel[] {
   return [...items].sort(
@@ -33,13 +38,27 @@ export function orderModels(items: ProviderModel[]): ProviderModel[] {
   );
 }
 
+function putMergedModel(map: Map<string, ProviderModel>, m: ProviderModel, fromFreshRead: boolean) {
+  const key = modelIdKey(m.id);
+  const cur = map.get(key);
+  if (!cur) {
+    map.set(key, m);
+    return;
+  }
+  if (fromFreshRead) {
+    if (m.listed_by_provider || !cur.listed_by_provider) map.set(key, m);
+    return;
+  }
+  if (m.listed_by_provider && !cur.listed_by_provider) map.set(key, m);
+}
+
 /** Keeps provider-listed ids from a previous read (e.g. a test) when a later gateway read only has catalog fallback. */
 export function mergeProviderModels(prev: ProviderModel[], next: ProviderModel[]): ProviderModel[] {
   const map = new Map<string, ProviderModel>();
   for (const m of prev) {
-    if (m.listed_by_provider) map.set(m.id, m);
+    if (m.listed_by_provider) putMergedModel(map, m, false);
   }
-  for (const m of next) map.set(m.id, m);
+  for (const m of next) putMergedModel(map, m, true);
   return orderModels([...map.values()]);
 }
 

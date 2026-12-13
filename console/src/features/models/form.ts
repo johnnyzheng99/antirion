@@ -225,7 +225,7 @@ export interface EditModelValues {
   deployment: string;
   /** Whether it had a tree of its own when the form opened. */
   hadTarget: boolean;
-  /** Listed in `/v1/models` (public) or left out of it (internal); requests work either way. */
+  /** Listed in `/v1/models` when public; internal (Hidden) models are only reached from route trees, not by client `model:`. */
   visibility: 'public' | 'internal';
   family: string;
   version: string;

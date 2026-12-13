@@ -4,6 +4,7 @@ import type { ModelView } from '@/features/models/types';
 import type { ModelResource, ProviderResource } from '@/lib/api/types';
 
 import {
+  clientResolvableModel,
   decisionDataPlaneEndpoint,
   defaultModelForEndpoint,
   modelEligibleForDecisions,
@@ -36,6 +37,23 @@ function view(partial: Partial<ModelView> & Pick<ModelView, 'name'>): ModelView 
     ...partial,
   };
 }
+
+describe('clientResolvableModel', () => {
+  it('drops hidden or disabled models from playground resolution', () => {
+    const publicModel = view({ name: 'gpt-4o' });
+    const hidden = view({
+      name: 'aiserver1llm/qwen4-35b-a3b',
+      model: { name: 'aiserver1llm/qwen4-35b-a3b', spec: { visibility: 'internal' }, metadata: meta },
+    });
+    const off = view({ name: 'off', enabled: false, model: { name: 'off', spec: { enabled: false }, metadata: meta } });
+    expect(clientResolvableModel(publicModel)).toBe(true);
+    expect(clientResolvableModel(hidden)).toBe(false);
+    expect(clientResolvableModel(off)).toBe(false);
+    expect(playgroundModelsForEndpoint([publicModel, hidden, off], 'chat_completions').map((m) => m.name)).toEqual([
+      'gpt-4o',
+    ]);
+  });
+});
 
 describe('Decisions playground models', () => {
   it('offers Cloudflare Clef and local Jev decision models', () => {

@@ -683,6 +683,23 @@ mod tests {
     }
 
     #[test]
+    fn exact_slash_name_resolves_without_star_model() {
+        let doc = json!({
+            "deployments": {"a": {}},
+            "models": {
+                "aiserver1llm/qwen4-35b-a3b": {"target": "a"},
+                "plain": {"target": "a"}
+            }
+        });
+        let s = compile(&doc).unwrap();
+        assert_eq!(
+            s.resolve("aiserver1llm/qwen4-35b-a3b").map(|r| r.via),
+            Some("exact")
+        );
+        assert!(!s.models.contains_key("*"));
+    }
+
+    #[test]
     fn alias_collisions_are_rejected() {
         let doc = json!({
             "deployments": {"a": {}},

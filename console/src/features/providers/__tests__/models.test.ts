@@ -33,4 +33,10 @@ describe('mergeProviderModels', () => {
     const next = [{ ...model('a', true), name: 'Renamed' }];
     expect(mergeProviderModels(prev, next)[0]?.name).toBe('Renamed');
   });
+
+  it('merges ids that only differ by casing, keeping the provider-listed row', () => {
+    const listed = [model('Qwen4-35B-A3B', true)];
+    const deployment = [model('qwen4-35b-a3b', false)];
+    expect(mergeProviderModels(deployment, listed).map((m) => m.id)).toEqual(['Qwen4-35B-A3B']);
+  });
 });

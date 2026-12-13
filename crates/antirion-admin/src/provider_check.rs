@@ -794,22 +794,24 @@ pub(crate) async fn test_unsaved(call: &Call) -> Result<Response, AdminError> {
     Ok(call.json(StatusCode::OK, &result_json(&p, &t)))
 }
 
+fn model_id_listed(items: &[Value], id: &str) -> bool {
+    items
+        .iter()
+        .filter_map(|m| m.get("id").and_then(Value::as_str))
+        .any(|listed| listed.eq_ignore_ascii_case(id))
+}
+
 fn append_deployment_models(
     p: &ProviderRt,
     provider: &str,
     deployments: &std::collections::HashMap<String, Arc<DeploymentRt>>,
     items: &mut Vec<Value>,
 ) {
-    let mut seen: std::collections::HashSet<String> = items
-        .iter()
-        .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_owned))
-        .collect();
     for d in deployments.values() {
-        if d.provider.name != provider || seen.contains(&d.model) {
+        if d.provider.name != provider || model_id_listed(items, &d.model) {
             continue;
         }
         items.push(model_json(p, &d.model, None));
-        seen.insert(d.model.clone());
     }
 }
 
@@ -958,6 +960,15 @@ mod tests {
             secret_forms(&json!({"auth": {"api_key": "sk-literal"}})),
             (false, false)
         );
+    }
+
+    #[test]
+    fn deployment_upstream_ids_skip_provider_ids_that_only_differ_by_case() {
+        assert!(model_id_listed(
+            &[json!({"id": "Qwen4-35B-A3B"})],
+            "qwen4-35b-a3b",
+        ));
+        assert!(!model_id_listed(&[json!({"id": "gpt-4o"})], "gpt-4o-mini"));
     }
 
     #[test]

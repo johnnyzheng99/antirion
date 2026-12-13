@@ -49,6 +49,11 @@ export function endpointAllowsStream(endpoint: Endpoint): boolean {
   return endpointUsesChatForm(endpoint);
 }
 
+/** Whether a client may resolve the model by its exact name (same rule as the gateway router). */
+export function clientResolvableModel(view: ModelView): boolean {
+  return view.enabled && view.model.spec.visibility !== 'internal';
+}
+
 /** Whether a catalog model belongs in the Decisions form. */
 export function modelEligibleForDecisions(view: ModelView): boolean {
   if (/clef|systemone|jev|decision/i.test(view.name)) return true;
@@ -64,13 +69,14 @@ export function playgroundModelsForEndpoint(
   capabilities: Record<string, DeploymentCapabilities | null> = {},
   deployments: Map<string, DeploymentResource> = new Map(),
 ): ModelView[] {
+  const callable = views.filter(clientResolvableModel);
   if (endpoint === 'decisions') {
-    const eligible = views.filter(modelEligibleForDecisions);
+    const eligible = callable.filter(modelEligibleForDecisions);
     if (eligible.length > 0) return eligible;
   }
-  if (!ENDPOINT_OPERATIONS[endpoint]) return views;
-  const matched = views.filter((v) => viewSupportsEndpoint(v, endpoint, capabilities, deployments));
-  return matched.length > 0 ? matched : views;
+  if (!ENDPOINT_OPERATIONS[endpoint]) return callable;
+  const matched = callable.filter((v) => viewSupportsEndpoint(v, endpoint, capabilities, deployments));
+  return matched.length > 0 ? matched : callable;
 }
 
 /** Keeps the current model when it fits the endpoint; otherwise prefers `clef-flash`. */
