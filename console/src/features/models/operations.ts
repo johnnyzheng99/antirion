@@ -41,7 +41,7 @@ export const OPERATION_LABEL: Record<OperationClass, string> = {
   realtime: 'Realtime',
   systemone: 'System One',
   decide: 'Decisions',
-  audio_task: 'Audio',
+  audio_task: 'Aligned speech-to-text',
   custom: 'Custom',
 };
 

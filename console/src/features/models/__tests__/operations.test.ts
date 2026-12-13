@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { DeploymentResource, ModelResource } from '@/lib/api/types';
 
 import type { DeploymentCapabilities } from '../catalog';
-import { effectiveOperations, viewSupportsEndpoint } from '../operations';
+import { OPERATION_LABEL, effectiveOperations, operationDisplayLabels, viewSupportsEndpoint } from '../operations';
+import { OPERATION_FILTER_OPTIONS } from '@/features/routing/model-filter';
 import { toModelView, type ModelView } from '../types';
 
 const meta: ModelResource['metadata'] = {
@@ -65,5 +66,19 @@ describe('viewSupportsEndpoint', () => {
     const view = toModelView(model, new Map([[dep.name, dep]]), new Map(), caps);
     expect(viewSupportsEndpoint(view, 'speech', caps, new Map([[dep.name, dep]]))).toBe(true);
     expect(viewSupportsEndpoint(view, 'transcriptions', caps, new Map([[dep.name, dep]]))).toBe(false);
+  });
+});
+
+describe('operation labels', () => {
+  it('names audio_task distinctly from classic speech-to-text everywhere', () => {
+    expect(OPERATION_LABEL.transcribe).toBe('Speech-to-text');
+    expect(OPERATION_LABEL.audio_task).toBe('Aligned speech-to-text');
+    expect(operationDisplayLabels(['transcribe', 'audio_task'])).toEqual([
+      'Speech-to-text',
+      'Aligned speech-to-text',
+    ]);
+    expect(OPERATION_FILTER_OPTIONS.find((o) => o.value === 'audio_task')?.label).toBe(
+      'Aligned speech-to-text',
+    );
   });
 });

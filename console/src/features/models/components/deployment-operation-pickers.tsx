@@ -4,11 +4,6 @@ import { ChipToggle } from '@/components/ui/form';
 
 import { OPERATION_CLASSES, OPERATION_LABEL, type OperationClass } from '../operations';
 
-/** Clearer on the deployment drawer than the short list labels. */
-const DEPLOYMENT_OPERATION_LABEL: Partial<Record<OperationClass, string>> = {
-  audio_task: 'Aligned speech-to-text',
-};
-
 /** Toggle buttons for deployment `capabilities.operations` (multi-select). */
 export function DeploymentOperationPickers({
   value,
@@ -26,7 +21,7 @@ export function DeploymentOperationPickers({
     <div className="flex flex-wrap gap-2" role="group" aria-label="Endpoints served">
       {OPERATION_CLASSES.map((op) => (
         <ChipToggle key={op} pressed={value.includes(op)} onChange={(on) => toggle(op, on)}>
-          {DEPLOYMENT_OPERATION_LABEL[op] ?? OPERATION_LABEL[op]}
+          {OPERATION_LABEL[op]}
         </ChipToggle>
       ))}
     </div>
