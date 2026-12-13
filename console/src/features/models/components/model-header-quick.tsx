@@ -46,7 +46,7 @@ export function ModelListingToggle({
     }
   };
   return (
-    <span className="inline-flex items-center gap-0">
+    <Tooltip content={LISTING_HELP} side="bottom">
       <IconButton
         icon={listed ? 'list' : 'eyeOff'}
         label={listed ? 'Listed in /v1/models — click to hide' : 'Hidden from /v1/models — click to list'}
@@ -55,10 +55,7 @@ export function ModelListingToggle({
         className={listed ? 'text-accent' : undefined}
         onClick={() => void toggle()}
       />
-      <Tooltip content={LISTING_HELP} side="bottom">
-        <IconButton icon="help" label="About listing in /v1/models" size={14} className="h-6 w-6" />
-      </Tooltip>
-    </span>
+    </Tooltip>
   );
 }
 

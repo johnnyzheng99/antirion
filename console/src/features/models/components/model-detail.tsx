@@ -356,11 +356,28 @@ export function ModelDetail({ view, defaults = [], onEdit, onOpenModel }: ModelD
       <DetailHeader
         eyebrow={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-sans text-ui">
-            <span className="flex items-center gap-1.5 text-fg">
-              <Dot tone={STATUS_TONE[status]} />
-              {STATUS_LABEL[status]}
-            </span>
-            {view.tier ? <span>· {tierLabel(view.tier)} tier</span> : null}
+            <Tooltip content={STATUS_LABEL[status]} describe={false}>
+              <button
+                type="button"
+                disabled={!canToggle}
+                aria-label={
+                  canToggle
+                    ? view.enabled
+                      ? `Turn off — ${STATUS_LABEL[status]}`
+                      : 'Turn on'
+                    : STATUS_LABEL[status]
+                }
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-control border border-transparent text-fg transition-colors enabled:cursor-pointer enabled:hover:border-line enabled:hover:bg-hover disabled:cursor-default"
+                onClick={() => {
+                  if (!canToggle) return;
+                  if (view.enabled) setDialog('disable');
+                  else void setModelEnabled(view.name, true).then(() => notify('success', 'Model turned on', view.name));
+                }}
+              >
+                <Dot tone={STATUS_TONE[status]} />
+              </button>
+            </Tooltip>
+            {view.tier ? <span>· {tierLabel(view.tier)}</span> : null}
             <span>
               ·{' '}
               {operationDisplayLabels(view.operations).join(', ') || MODALITY_LABEL[view.modality]}
