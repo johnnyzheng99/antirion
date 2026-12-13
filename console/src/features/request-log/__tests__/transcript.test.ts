@@ -26,6 +26,23 @@ describe('a logged conversation in plain terms', () => {
     expect(sent.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
     expect(sent[1]?.text).toBe('Revenue?');
     expect(sent[1]?.attachments).toEqual(['image url']);
+    const withFiles = requestMessages({
+      model: 'gpt-4o',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'What is this?' },
+            {
+              type: 'file',
+              file: { filename: 'spec.pdf', file_data: 'data:application/pdf;base64,JVBERi0=' },
+            },
+            { type: 'input_image', image_url: 'data:image/png;base64,iVBORw0KGgo=' },
+          ],
+        },
+      ],
+    });
+    expect(withFiles[0]?.attachments).toEqual(['spec.pdf', 'input image']);
     expect(sent[2]?.toolCalls[0]).toEqual({ id: 'c1', name: 'query', arguments: '{\n  "m": 9\n}' });
     expect(sent[3]?.toolCallId).toBe('c1');
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type ChangeEvent } from 'react';
 
 import { Button, IconButton } from '@/components/ui/button';
 import { Switch } from '@/components/ui/choice';
@@ -8,28 +8,80 @@ import { Field, NumberInput, Segmented, Textarea } from '@/components/ui/form';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
 
-import { endpointUsesChatForm } from '../body';
+import { endpointUsesChatForm, newTurn } from '../body';
 import type { Composer, Role, Turn } from '../body';
+import {
+  ATTACH_ACCEPT,
+  ATTACH_ACCEPT_NO_AUDIO,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_TOTAL_BYTES,
+  attachmentsBytes,
+  formatBytes,
+  readAttachment,
+  type Attachment,
+} from '../attachments';
 
 type Errors = Partial<Record<keyof Composer, string>>;
 
 const ROLE_LABEL: Record<Role, string> = { user: 'User', assistant: 'Assistant' };
 
-/** One message of the conversation: its role, its text, and remove. */
+const KIND_ICON = { image: 'image', document: 'file', audio: 'music' } as const;
+
+/** One message of the conversation: its role, its text and attachments, and remove. */
 function TurnField({
   turn,
   index,
   onChange,
   onRemove,
   onSubmit,
+  remainingBytes,
+  allowAudio,
 }: {
   turn: Turn;
   index: number;
   onChange: (turn: Turn) => void;
   onRemove: (() => void) | null;
   onSubmit: () => void;
+  /** How many attachment bytes the whole request has left, counting this turn. */
+  remainingBytes: number;
+  allowAudio: boolean;
 }) {
   const id = `turn-${index}`;
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
+
+  const pick = (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (picked.length === 0) return;
+    void (async () => {
+      let budget = remainingBytes;
+      const added: Attachment[] = [];
+      const problems: string[] = [];
+      for (const file of picked) {
+        try {
+          const att = await readAttachment(file);
+          if (!allowAudio && att.kind === 'audio') {
+            problems.push(`“${att.name}”: audio attachments need the Chat endpoint.`);
+            continue;
+          }
+          if (att.size > budget) {
+            problems.push(
+              `“${att.name}” needs ${formatBytes(att.size)}; only ${formatBytes(budget)} of the ${formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)} request budget is left.`,
+            );
+            continue;
+          }
+          budget -= att.size;
+          added.push(att);
+        } catch (error) {
+          problems.push(error instanceof Error ? error.message : String(error));
+        }
+      }
+      if (added.length > 0) onChange({ ...turn, attachments: [...turn.attachments, ...added] });
+      setAttachError(problems.length > 0 ? problems.join(' ') : null);
+    })();
+  };
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -39,9 +91,28 @@ function TurnField({
           onChange={(role) => onChange({ ...turn, role })}
           options={(['user', 'assistant'] as const).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
         />
-        {onRemove ? (
-          <IconButton icon="x" label={`Remove message ${index + 1}`} onClick={onRemove} size={14} />
-        ) : null}
+        <div className="flex items-center gap-1">
+          <IconButton
+            icon="paperclip"
+            label={`Attach a file to message ${index + 1} (images, PDF, text${allowAudio ? ', WAV/MP3 audio' : ''}; up to ${formatBytes(MAX_ATTACHMENT_BYTES)} each)`}
+            onClick={() => fileRef.current?.click()}
+            size={14}
+          />
+          {onRemove ? (
+            <IconButton icon="x" label={`Remove message ${index + 1}`} onClick={onRemove} size={14} />
+          ) : null}
+        </div>
+        {/* A native file input is the picker of last resort; the rest of this file does the same. */}
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          accept={allowAudio ? ATTACH_ACCEPT : ATTACH_ACCEPT_NO_AUDIO}
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={pick}
+        />
       </div>
       <Textarea
         id={id}
@@ -57,6 +128,36 @@ function TurnField({
           }
         }}
       />
+      {turn.attachments.length > 0 ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {turn.attachments.map((a) => (
+            <li
+              key={a.id}
+              className="flex max-w-full items-center gap-1.5 rounded-control border border-line bg-raised py-1 pr-1 pl-2 text-caption text-fg"
+            >
+              <Icon name={KIND_ICON[a.kind]} size={12} className="shrink-0 text-muted" />
+              <span className="max-w-56 truncate">{a.name}</span>
+              <span className="shrink-0 text-muted">{formatBytes(a.size)}</span>
+              <button
+                type="button"
+                className="rounded-control p-0.5 text-muted hover:bg-hover hover:text-fg"
+                aria-label={`Remove ${a.name}`}
+                onClick={() =>
+                  onChange({ ...turn, attachments: turn.attachments.filter((x) => x.id !== a.id) })
+                }
+              >
+                <Icon name="x" size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {attachError ? (
+        <p role="alert" className="flex items-start gap-1.5 text-caption text-error">
+          <Icon name="alertCircle" size={14} className="mt-px shrink-0" />
+          {attachError}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -105,9 +206,13 @@ export function ComposerForm({
             onKeyDown={submitOnModEnter}
           />
         </Field>
-        <Field label="Voice" hint="Provider voice id (e.g. alloy or a Cloudflare speaker)." error={errors.voice}>
+        <Field
+          label="Voice"
+          hint="Provider voice id (e.g. alloy or a Cloudflare speaker)."
+          error={errors.voice}
+        >
           <input
-            className="mono w-full rounded-control border border-line bg-surface px-3 py-2 text-ui text-fg"
+            className="mono bg-surface w-full rounded-control border border-line px-3 py-2 text-ui text-fg"
             value={value.voice}
             onChange={(e) => set('voice', e.target.value)}
           />
@@ -226,8 +331,17 @@ export function ComposerForm({
             onKeyDown={submitOnModEnter}
           />
         </Field>
-        <Field label="Questions" hint="JSON map of question ids to typed questions." error={errors.decisionQuestions}>
-          <Textarea rows={10} mono value={value.decisionQuestions} onChange={(e) => set('decisionQuestions', e.target.value)} />
+        <Field
+          label="Questions"
+          hint="JSON map of question ids to typed questions."
+          error={errors.decisionQuestions}
+        >
+          <Textarea
+            rows={10}
+            mono
+            value={value.decisionQuestions}
+            onChange={(e) => set('decisionQuestions', e.target.value)}
+          />
         </Field>
         <p className="text-caption text-muted">
           <span className="mono text-fg">clef-flash</span> goes to Cloudflare via{' '}
@@ -238,6 +352,8 @@ export function ComposerForm({
     );
   }
   const turns = value.turns;
+  const totalBytes = attachmentsBytes(turns);
+  const allowAudio = value.endpoint === 'chat_completions';
   return (
     <div className="flex flex-col gap-4">
       <Field label="System instructions" optional>
@@ -256,6 +372,8 @@ export function ComposerForm({
             turn={turn}
             index={i}
             onSubmit={onSubmit}
+            allowAudio={allowAudio}
+            remainingBytes={MAX_ATTACHMENT_TOTAL_BYTES - (totalBytes - attachmentsBytes([turn]))}
             onChange={(t) =>
               set(
                 'turns',
@@ -279,20 +397,22 @@ export function ComposerForm({
             {errors.turns}
           </p>
         ) : null}
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Button
             size="sm"
             variant="ghost"
             icon="plus"
             onClick={() =>
-              set('turns', [
-                ...turns,
-                { role: turns.at(-1)?.role === 'user' ? 'assistant' : 'user', text: '' },
-              ])
+              set('turns', [...turns, newTurn(turns.at(-1)?.role === 'user' ? 'assistant' : 'user')])
             }
           >
             Add message
           </Button>
+          <p className="text-caption text-muted">
+            Attach images, documents (PDF, text){allowAudio ? ', or WAV/MP3 audio' : ''} with the paperclip —
+            up to {formatBytes(MAX_ATTACHMENT_BYTES)} per file, {formatBytes(MAX_ATTACHMENT_TOTAL_BYTES)} per
+            request.
+          </p>
         </div>
       </fieldset>
     </div>

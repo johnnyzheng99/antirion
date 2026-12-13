@@ -84,6 +84,27 @@ describe('Playground', () => {
     );
   });
 
+  it('attaches a file to a turn and sends it inline in the message', async () => {
+    signInAs(['playground:send', 'models:read', 'projects:read', 'logs:read']);
+    const user = userEvent.setup();
+    const { container } = render(<PlaygroundScreen />);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Model/ })).toHaveTextContent('m'));
+    const input = container.querySelector('input[type="file"]');
+    expect(input).not.toBeNull();
+    const file = new File([new Uint8Array([1, 2, 3, 4])], 'shot.png', { type: 'image/png' });
+    await user.upload(input as HTMLInputElement, file);
+    expect(await screen.findByText('shot.png')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'User message 1' }), 'What is this?');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(sent).not.toBeNull());
+    const payload = sent?.body as {
+      body?: { messages?: { content: { type: string; image_url?: { url: string } }[] }[] };
+    };
+    const content = payload.body?.messages?.[0]?.content ?? [];
+    expect(content.map((part) => part.type)).toEqual(['text', 'image_url']);
+    expect(content[1]?.image_url?.url).toMatch(/^data:image\/png;base64,/);
+  });
+
   it('opens a body handed over by another screen, as JSON when the form cannot hold it', async () => {
     signInAs(['playground:send', 'models:read']);
     usePlaygroundDraft.setState({

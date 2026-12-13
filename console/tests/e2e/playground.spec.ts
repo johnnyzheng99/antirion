@@ -18,12 +18,16 @@ async function call(request: APIRequestContext, method: string, path: string, bo
 const WORDS = ['Ahoy ', 'from ', 'the ', 'streaming ', 'mock.'];
 
 /** An upstream that answers chat completions whole, or word by word as server-sent events. */
+/** The last chat body the upstream saw, for assertions about what the gateway sent. */
+let lastChatBody: { messages?: { role: string; content: unknown }[] } | null = null;
+
 function upstream(): Promise<Server> {
   const server = createServer((req, res) => {
     let raw = '';
     req.on('data', (c: Buffer) => (raw += c.toString()));
     req.on('end', () => {
       const body = JSON.parse(raw || '{}') as { stream?: boolean };
+      lastChatBody = body as typeof lastChatBody;
       const base = { id: 'chatcmpl-pg', created: 1, model: 'gpt-4o-mini' };
       if (!body.stream) {
         res.writeHead(200, { 'content-type': 'application/json' });
@@ -123,6 +127,25 @@ test('the playground streams an answer, shows its record and opens it in the req
   const drawer = page.getByRole('dialog').filter({ has: page.getByRole('tab', { name: /Messages/ }) });
   await drawer.getByRole('tab', { name: /Messages/ }).click();
   await expect(drawer.getByText(prompt)).toBeVisible();
+});
+
+test('attaches an image to a turn and sends it inline with the message', async ({ signedIn: page }) => {
+  await page.goto(`playground/?model=${model}&project=default`);
+  await page.getByRole('textbox', { name: 'User message 1' }).fill('What is this?');
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  );
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: png });
+  await expect(page.getByText('pixel.png')).toBeVisible();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText(WORDS.join(''))).toBeVisible({ timeout: 15_000 });
+  expect(lastChatBody?.messages?.[0]?.content).toEqual([
+    { type: 'text', text: 'What is this?' },
+    { type: 'image_url', image_url: { url: expect.stringMatching(/^data:image\/png;base64,/) } },
+  ]);
 });
 
 test('a logged request opens in the playground with its body, and Models offers it', async ({

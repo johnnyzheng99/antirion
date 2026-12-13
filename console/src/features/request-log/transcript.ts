@@ -85,8 +85,11 @@ function content(value: unknown): { text: string; attachments: string[]; calls: 
       });
     else if (isObject(part.functionResponse)) texts.push(pretty(part.functionResponse.response));
     else if (text !== null) texts.push(text);
-    else if (type || Object.keys(part).length)
-      attachments.push(type ? type.replace(/_/g, ' ') : 'attachment');
+    else if (type || Object.keys(part).length) {
+      const file = isObject(part.file) ? part.file : null;
+      const named = str(part.filename) ?? (file ? str(file.filename) : null) ?? str(part.title);
+      attachments.push(named ?? (type ? type.replace(/_/g, ' ') : 'attachment'));
+    }
   }
   return { text: texts.join('\n\n'), attachments, calls };
 }
