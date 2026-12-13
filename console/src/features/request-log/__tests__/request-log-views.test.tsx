@@ -235,6 +235,10 @@ describe('request drawer', () => {
     signInAs(['logs:read', 'logs:read_content', 'keys:read']);
     render(<LogDrawer id="a" onClose={() => undefined} onOpen={() => undefined} />);
     expect(await screen.findByText(/Lisbon, PT/)).toBeInTheDocument();
+    expect(screen.getByText('Requested model', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
+      '—',
+    );
+    expect(screen.getByText('Model', { selector: 'dt' }).nextElementSibling).toHaveTextContent('gpt-4o');
     expect(screen.getByText('gpt-4o-a → gpt-4o-b')).toBeInTheDocument();
     expect(screen.getByText(/similarity 0\.973/)).toBeInTheDocument();
     expect(await screen.findByText(/may call chat, embeddings/)).toBeInTheDocument();

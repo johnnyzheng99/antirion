@@ -20,7 +20,7 @@ import { modelsApi } from '../api';
 import { ruleOfPath } from '../catalog';
 import { useRouteMap } from '../hooks';
 import { conditionalRoot, describeNode, stepsOf } from '../tree';
-import type { ModelView } from '../types';
+import { compareModelsRoutingTab, type ModelView } from '../types';
 
 const HOUR = 3_600_000;
 
@@ -101,13 +101,14 @@ export function RoutingTab({
   const usage = useRouteNodeUsage(canUsage);
   const lists = views
     .map((v) => ({ view: v, root: conditionalRoot(v.name, v.model.spec, routes) }))
-    .filter((x): x is { view: ModelView; root: NonNullable<typeof x.root> } => x.root !== null);
+    .filter((x): x is { view: ModelView; root: NonNullable<typeof x.root> } => x.root !== null)
+    .sort((a, b) => compareModelsRoutingTab(a.view, b.view));
   const shared = views
     .filter((v) => typeof v.model.spec.route === 'string' && v.model.spec.route !== '')
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const withChains = views.filter(
-    (v) => !conditionalRoot(v.name, v.model.spec, routes) && stepsOf(v.model.spec).length > 1,
-  );
+    .sort(compareModelsRoutingTab);
+  const withChains = views
+    .filter((v) => !conditionalRoot(v.name, v.model.spec, routes) && stepsOf(v.model.spec).length > 1)
+    .sort(compareModelsRoutingTab);
 
   const linesOf = (route: string, tree: Record<string, unknown>): { lines: RuleLine[]; total: number } => {
     const rows = usage && usage !== 'error' ? usage : [];

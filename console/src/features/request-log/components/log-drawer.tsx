@@ -530,6 +530,12 @@ export function LogDrawer({
                   <Facts
                     items={[
                       { label: 'Endpoint', value: `${r.method} ${r.endpoint}` },
+                      ...(call
+                        ? []
+                        : [
+                            { label: 'Requested model', value: r.requested_model ?? '—' },
+                            { label: 'Model', value: r.model ?? '—' },
+                          ]),
                       {
                         label: 'Team · project',
                         value: `${r.team ?? '—'} · ${r.project ?? '—'}`,

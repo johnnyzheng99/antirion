@@ -183,3 +183,16 @@ export const STATUS_TONE: Record<ModelStatus, 'success' | 'info' | 'warn' | 'neu
 export function tierLabel(tier: string): string {
   return tier.charAt(0).toUpperCase() + tier.slice(1).replace(/[_-]/g, ' ');
 }
+
+/** Models/Routing tab order: exact names first, then narrower wildcards, catch-all `*` last (matches resolve). */
+export function compareModelsRoutingTab(a: Pick<ModelView, 'name'>, b: Pick<ModelView, 'name'>): number {
+  const rank = (name: string) => {
+    if (name === '*') return 2;
+    if (name.includes('*')) return 1;
+    return 0;
+  };
+  const ra = rank(a.name);
+  const rb = rank(b.name);
+  if (ra !== rb) return ra - rb;
+  return a.name.localeCompare(b.name);
+}
