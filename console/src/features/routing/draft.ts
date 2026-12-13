@@ -176,7 +176,7 @@ export function blankDraft(): RuleDraft {
     sticky: { kind: '', name: '' },
     providerModel: { provider: '', upstreamModel: '' },
     routeRef: '',
-    modelFilter: { placement: '', pace: '', operations: [] },
+    modelFilter: { placement: '', pace: '', operations: [], labels: [] },
     params: { set: '', remove: [] },
     limits: { attempt: '', deadline: '', maxAttempts: '' },
     triggers: { ...DEFAULT_TRIGGERS },

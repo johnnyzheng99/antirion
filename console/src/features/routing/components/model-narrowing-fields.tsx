@@ -23,10 +23,10 @@ export function ModelNarrowingFields({
 }) {
   return (
     <fieldset className="flex flex-col gap-3 sm:col-span-2">
-      <legend className="text-ui font-medium text-fg">Narrow models</legend>
+      <legend className="text-ui font-medium text-fg">Which models qualify</legend>
       <p className="-mt-1 text-caption text-muted">
-        Optional. Filters by routing labels on each model (placement and pace) and by which endpoints its
-        deployments support.
+        Optional. Shrinks the tier or route pool before a model is picked. Vision, PDF and streaming are still
+        checked against each request from deployment capabilities—you do not set those here.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Placement" hint="Cloud is the default when a model has no placement label.">
@@ -41,6 +41,22 @@ export function ModelNarrowingFields({
             value={value.pace}
             onChange={(v) => set('pace', v as ModelFilterDraft['pace'])}
             options={PACE_OPTIONS}
+          />
+        </Field>
+        <Field
+          label="Labels"
+          optional
+          className="sm:col-span-2"
+          hint="Every label must appear on the model. Use with custom tags such as chat or vision-routed."
+        >
+          <MultiSelect
+            mono
+            creatable
+            noun="label"
+            placeholder="Add labels"
+            options={[]}
+            value={value.labels}
+            onChange={(v) => set('labels', v)}
           />
         </Field>
         <Field

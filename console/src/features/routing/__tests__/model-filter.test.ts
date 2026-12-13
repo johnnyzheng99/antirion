@@ -9,9 +9,15 @@ describe('model_filter', () => {
       placement: 'local' as const,
       pace: 'ultra' as const,
       operations: ['generate' as const, 'embed' as const],
+      labels: ['chat', 'vision-routed'],
     };
     const json = modelFilterTo(draft);
-    expect(json).toEqual({ placement: 'local', pace: 'ultra', operations: ['generate', 'embed'] });
+    expect(json).toEqual({
+      placement: 'local',
+      pace: 'ultra',
+      operations: ['generate', 'embed'],
+      labels: ['chat', 'vision-routed'],
+    });
     expect(modelFilterFrom({ model_filter: json })).toEqual(draft);
   });
 
