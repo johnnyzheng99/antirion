@@ -40,7 +40,12 @@ import {
   type TriState,
 } from '../deployment-form';
 import { deploymentNameFor } from '../form';
-import { effectiveOperations, OPERATION_LABEL, operationDisplayLabels } from '../operations';
+import {
+  effectiveOperations,
+  OPERATION_LABEL,
+  operationDisplayLabels,
+  type OperationClass,
+} from '../operations';
 import { saveDeployment, useCatalog } from '../store';
 
 import { DeploymentOperationPickers } from './deployment-operation-pickers';
@@ -429,9 +434,9 @@ export function DeploymentDrawer({
             <DeploymentOperationPickers
               value={values.operations}
               onChange={(ops) => {
-                const next =
+                const next: OperationClass[] =
                   ops.includes('vision') && !ops.includes('generate')
-                    ? [...new Set([...ops, 'generate'])]
+                    ? [...new Set<OperationClass>([...ops, 'generate'])]
                     : ops;
                 const had = values.operations.includes('vision');
                 const has = next.includes('vision');
@@ -614,9 +619,9 @@ export function DeploymentDrawer({
                     }
                     const flags = { ...values.flags, vision: next };
                     if (next === 'yes') {
-                      const ops = values.operations.includes('vision')
+                      const ops: OperationClass[] = values.operations.includes('vision')
                         ? values.operations
-                        : [...new Set([...values.operations, 'vision', 'generate'])];
+                        : [...new Set<OperationClass>([...values.operations, 'vision', 'generate'])];
                       patchValues({ flags, operationsOverride: true, operations: ops });
                     } else if (next === 'no') {
                       patchValues({
