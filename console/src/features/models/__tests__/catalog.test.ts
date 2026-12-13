@@ -229,6 +229,27 @@ describe('filters and activity', () => {
     ]),
   );
   const views = [model('a', ['chat', 'eu']), model('b', ['eu'])].map((m) => toModelView(m, deps, new Map()));
+  it('label filter only applies to models on the Models tab (not route-following)', () => {
+    const own = model('own', ['public']);
+    const routed = {
+      name: 'routed',
+      spec: { route: 'shared', labels: ['public'] },
+      metadata: meta,
+    } as unknown as ModelResource;
+    const deps = new Map();
+    const routes = new Map([['shared', { name: 'shared', spec: { tree: 'x' }, metadata: meta }]]);
+    const views = [own, routed].map((m) => toModelView(m, deps, routes));
+    const listed = views.filter((v) => !v.model.spec.route);
+    expect(
+      filterModels(listed, { ...EMPTY_MODEL_FILTERS, labels: ['public'] }, null, () => null).map(
+        (v) => v.name,
+      ),
+    ).toEqual(['own']);
+    const labels = [...new Set(listed.flatMap((v) => v.model.spec.labels ?? []))];
+    expect(labels).toEqual(['public']);
+    expect(views.flatMap((v) => v.model.spec.labels ?? []).filter((l) => l === 'public')).toHaveLength(2);
+  });
+
   it('filters by modality and labels, and sorts by p95', () => {
     expect(
       filterModels(views, { ...EMPTY_MODEL_FILTERS, modality: 'embeddings' }, null, () => null).map(

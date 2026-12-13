@@ -33,7 +33,7 @@ import {
   unusedDeployments,
 } from '../form';
 import { fromPerMillion, toPerMillion } from '../catalog';
-import { useEffectivePrice, useRouteMap } from '../hooks';
+import { useEffectivePrice, useModelLabelOptions, useRouteMap } from '../hooks';
 import { describeNode } from '../tree';
 import { addModel, useCatalog, useModels } from '../store';
 import { BUILTIN_TIERS, rate, tierLabel } from '../types';
@@ -119,6 +119,7 @@ export function AddModelDrawer({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<unknown>(null);
   const teamOptions = useTeamOptions(values.lifecycle !== 'ga');
+  const labelOptions = useModelLabelOptions();
   const [busy, setBusy] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const edited = useEdited(values);
@@ -827,7 +828,7 @@ export function AddModelDrawer({
                   creatable
                   noun="label"
                   placeholder="Add labels"
-                  options={[]}
+                  options={labelOptions}
                   value={splitValues(values.labels)}
                   onChange={(v) => set('labels', joinValues(v))}
                 />

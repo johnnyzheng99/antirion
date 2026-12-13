@@ -272,15 +272,16 @@ export function ModelsScreen() {
   const linked = views.find((v) => v.name === selected);
   // A Model the filters hide does not stay open beside "No results": the detail follows the list.
   const current = (linked && (!url.active || visible.includes(linked)) ? linked : undefined) ?? visible[0];
-  const providerNames = [...new Set(views.flatMap((v) => v.providers))].sort();
+  const providerNames = [...new Set(listed.flatMap((v) => v.providers))].sort();
   const providerType = (name: string | undefined) => (name ? providers.get(name)?.spec.type : undefined);
-  const count = (pred: (v: ModelView) => boolean) => views.filter(pred).length;
+  /** Filter chip counts match `listed`, the set `filterModels` searches on the Models tab. */
+  const countListed = (pred: (v: ModelView) => boolean) => listed.filter(pred).length;
   const noProviders = providersSlot.data !== null && providers.size === 0;
-  const labels = [...new Set(views.flatMap((v) => v.model.spec.labels ?? []))].sort();
+  const labels = [...new Set(listed.flatMap((v) => v.model.spec.labels ?? []))].sort();
   const modalities = [
     ...new Set(
       (Object.keys(MODALITY_LABEL) as Modality[]).filter((m) =>
-        views.some((v) => modalityMatchesFilter(v.operations, m)),
+        listed.some((v) => modalityMatchesFilter(v.operations, m)),
       ),
     ),
   ];
@@ -403,7 +404,7 @@ export function ModelsScreen() {
                       key={s.value}
                       tone={s.tone}
                       pressed={filters.states.includes(s.value)}
-                      count={count((v) => hasState(v, s.value))}
+                      count={countListed((v) => hasState(v, s.value))}
                       onChange={(on) =>
                         url.set({
                           status: on
@@ -427,7 +428,7 @@ export function ModelsScreen() {
                       emptyOption="All providers"
                       options={providerNames.map((p) => ({
                         value: p,
-                        label: `${p} (${count((v) => v.providers.includes(p))})`,
+                        label: `${p} (${countListed((v) => v.providers.includes(p))})`,
                         icon: <ProviderMark type={providerType(p)} size="md" />,
                       }))}
                       className="h-7"
@@ -441,8 +442,8 @@ export function ModelsScreen() {
                     onChange={(v) => url.set({ tier: v })}
                     emptyOption="All tiers"
                     options={[
-                      ...new Set(views.map((v) => v.tier).filter((t): t is string => Boolean(t))),
-                    ].map((t) => ({ value: t, label: `${tierLabel(t)} (${count((v) => v.tier === t)})` }))}
+                      ...new Set(listed.map((v) => v.tier).filter((t): t is string => Boolean(t))),
+                    ].map((t) => ({ value: t, label: `${tierLabel(t)} (${countListed((v) => v.tier === t)})` }))}
                     className="h-7"
                   />
                 </div>
@@ -455,7 +456,7 @@ export function ModelsScreen() {
                       emptyOption="All modalities"
                       options={modalities.map((m) => ({
                         value: m,
-                        label: `${MODALITY_LABEL[m]} (${count((v) => modalityMatchesFilter(v.operations, m))})`,
+                        label: `${MODALITY_LABEL[m]} (${countListed((v) => modalityMatchesFilter(v.operations, m))})`,
                       }))}
                       className="h-7"
                     />
@@ -471,7 +472,7 @@ export function ModelsScreen() {
                       onChange={(v) => url.set({ label: v })}
                       options={labels.map((l) => ({
                         value: l,
-                        label: `${l} (${count((v) => (v.model.spec.labels ?? []).includes(l))})`,
+                        label: `${l} (${countListed((v) => (v.model.spec.labels ?? []).includes(l))})`,
                       }))}
                       className="h-7"
                     />

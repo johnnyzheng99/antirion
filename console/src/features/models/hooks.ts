@@ -3,7 +3,14 @@
 import { useEffect, useMemo } from 'react';
 
 import { useCan } from '@/components/ui/gate';
-import type { DeploymentResource, EffectivePrice, ProviderResource, RouteResource } from '@/lib/api/types';
+import type { SelectOption } from '@/components/ui/select';
+import type {
+  DeploymentResource,
+  EffectivePrice,
+  ModelResource,
+  ProviderResource,
+  RouteResource,
+} from '@/lib/api/types';
 import { usePolling } from '@/lib/hooks';
 
 import { useProviders } from '@/features/providers/store';
@@ -65,6 +72,37 @@ export function useProviderMap(): Map<string, ProviderResource> {
 export function useRouteMap(): Map<string, RouteResource> {
   const routes = useCatalog((s) => s.routes.data);
   return useMemo(() => new Map((routes ?? []).map((r) => [r.name, r])), [routes]);
+}
+
+export interface ModelLabelDraft {
+  name: string;
+  labels: readonly string[];
+}
+
+/** Labels that appear on at least one model; optional draft overrides one model while editing. */
+export function collectCatalogLabels(
+  items: readonly ModelResource[],
+  draft?: ModelLabelDraft,
+): string[] {
+  const labels = new Set<string>();
+  for (const m of items) {
+    const ls = draft?.name === m.name ? draft.labels : (m.spec.labels ?? []);
+    for (const l of ls) labels.add(l);
+  }
+  return [...labels].sort((a, b) => a.localeCompare(b));
+}
+
+export function modelLabelOptions(
+  items: readonly ModelResource[],
+  draft?: ModelLabelDraft,
+): SelectOption[] {
+  return collectCatalogLabels(items, draft).map((value) => ({ value, label: value }));
+}
+
+/** Distinct in-use model labels, for label pickers on add and edit. */
+export function useModelLabelOptions(draft?: ModelLabelDraft): SelectOption[] {
+  const items = useModels((s) => s.items);
+  return useMemo(() => modelLabelOptions(items, draft), [items, draft]);
 }
 
 export function useModelViews(): ModelView[] {

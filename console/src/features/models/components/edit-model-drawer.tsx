@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Button, IconButton } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -17,7 +17,7 @@ import { serverFieldErrors, validate, type FieldErrors } from '@/lib/validation'
 import { notify } from '@/stores/ui';
 
 import { applyModelEdit, editModelSchema, type EditModelValues, fromModelSpec } from '../form';
-import { useRouteMap } from '../hooks';
+import { useModelLabelOptions, useRouteMap } from '../hooks';
 import { useCatalog, useModels } from '../store';
 import { describeNode, stepsOf } from '../tree';
 import { BUILTIN_TIERS, tierLabel } from '../types';
@@ -111,6 +111,11 @@ export function EditModelDrawer({
   const [busy, setBusy] = useState(false);
   const edited = useEdited(values);
   const teamOptions = useTeamOptions(values.lifecycle === 'preview' || values.lifecycle === 'restricted');
+  const labelDraft = useMemo(
+    () => ({ name: model.name, labels: splitValues(values.labels) }),
+    [model.name, values.labels],
+  );
+  const labelOptions = useModelLabelOptions(labelDraft);
   const update = useModels((s) => s.update);
   const models = useModels((s) => s.items);
   const tiers = useCatalog((s) => s.tiers.data);
@@ -308,7 +313,7 @@ export function EditModelDrawer({
             creatable
             noun="label"
             placeholder="Add labels"
-            options={[]}
+            options={labelOptions}
             value={splitValues(values.labels)}
             onChange={(v) => set('labels', joinValues(v))}
           />

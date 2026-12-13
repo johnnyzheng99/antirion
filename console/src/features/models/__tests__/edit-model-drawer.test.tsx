@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { ModelResource } from '@/lib/api/types';
@@ -33,12 +34,20 @@ function open(spec: Record<string, unknown>) {
     },
     tiers: emptySlot(),
   });
-  useModels.setState({ items: [], status: 'ready', error: null, loadedAt: Date.now() });
   const model = {
     name: 'm',
     spec: { tier: 'balanced', ...spec },
     metadata: meta,
   } as unknown as ModelResource;
+  useModels.setState({
+    items: [
+      { name: 'other', spec: { tier: 'balanced', labels: ['chat', 'vision'] }, metadata: meta },
+      model,
+    ],
+    status: 'ready',
+    error: null,
+    loadedAt: Date.now(),
+  });
   render(<EditModelDrawer model={model} onClose={() => undefined} />);
   return screen.getByRole('dialog', { name: 'Edit m' });
 }
@@ -55,5 +64,26 @@ describe('Edit model › serves from', () => {
     const drawer = open({ route: 'smart' });
     expect(within(drawer).queryByRole('radio', { name: /Its own deployments/ })).not.toBeInTheDocument();
     expect(within(drawer).getByRole('combobox', { name: /^Shared route/ })).toBeInTheDocument();
+  });
+});
+
+describe('Edit model › labels', () => {
+  it('suggests labels already used on other models', async () => {
+    const user = userEvent.setup();
+    const drawer = open({ target: 'gpt-4o', labels: [] });
+    await user.click(within(drawer).getByRole('combobox', { name: /^Labels/ }));
+    const list = within(drawer).getByRole('listbox');
+    expect(within(list).getByRole('option', { name: 'chat' })).toBeInTheDocument();
+    expect(within(list).getByRole('option', { name: 'vision' })).toBeInTheDocument();
+  });
+
+  it('drops a label from suggestions when it is removed and unused elsewhere', async () => {
+    const user = userEvent.setup();
+    const drawer = open({ target: 'gpt-4o', labels: ['typo'] });
+    await user.click(within(drawer).getByRole('button', { name: 'Remove label typo' }));
+    await user.click(within(drawer).getByRole('combobox', { name: /^Labels/ }));
+    const list = within(drawer).getByRole('listbox');
+    expect(within(list).queryByRole('option', { name: 'typo' })).not.toBeInTheDocument();
+    expect(within(list).getByRole('option', { name: 'chat' })).toBeInTheDocument();
   });
 });
