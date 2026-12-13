@@ -383,16 +383,18 @@ function Playground() {
               )}
             </Field>
           </div>
-          <div className="flex flex-col gap-1.5">
+          <fieldset className="flex min-w-0 flex-col gap-1.5 border-0 p-0">
             <span className="text-ui font-medium text-fg">Endpoint</span>
-            <Segmented<Endpoint>
-              label="Endpoint"
-              className="self-start max-sm:w-full max-sm:overflow-x-auto max-sm:flex-wrap"
-              value={composer.endpoint}
-              onChange={setEndpoint}
-              options={PLAYGROUND_ENDPOINTS.map((e) => ({ value: e.value, label: e.label }))}
-            />
-          </div>
+            <div className="-mx-5 overflow-x-auto px-5 pb-0.5 max-sm:-mx-gutter-sm">
+              <Segmented<Endpoint>
+                label="Endpoint"
+                className="w-max max-w-none"
+                value={composer.endpoint}
+                onChange={setEndpoint}
+                options={PLAYGROUND_ENDPOINTS.map((e) => ({ value: e.value, label: e.label }))}
+              />
+            </div>
+          </fieldset>
           {mode === 'form' ? (
             <>
               {jsonEdited ? (

@@ -40,23 +40,32 @@ import {
   type TriState,
 } from '../deployment-form';
 import { deploymentNameFor } from '../form';
-import {
-  effectiveOperations,
-  OPERATION_CLASSES,
-  OPERATION_LABEL,
-  operationDisplayLabels,
-  type OperationClass,
-} from '../operations';
+import { effectiveOperations, OPERATION_LABEL, operationDisplayLabels } from '../operations';
 import { saveDeployment, useCatalog } from '../store';
 
-/** A titled group of the drawer's fields, split by a hairline. */
-function Group({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
+import { DeploymentOperationPickers } from './deployment-operation-pickers';
+
+/** Collapsible field group; only `defaultOpen` sections start expanded. */
+function CollapsibleGroup({
+  title,
+  hint,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  hint?: ReactNode;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <fieldset className="flex min-w-0 flex-col gap-4 border-t border-line pt-4">
-      <legend className="float-left mb-1 w-full text-ui font-semibold text-fg">{title}</legend>
-      {hint ? <p className="-mt-3 text-caption text-muted">{hint}</p> : null}
-      {children}
-    </fieldset>
+    <details className="group min-w-0 border-t border-line pt-4" open={defaultOpen ? true : undefined}>
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-ui font-semibold text-fg [&::-webkit-details-marker]:hidden">
+        <Icon name="chevronRight" size={14} className="shrink-0 text-muted transition-transform group-open:rotate-90" />
+        {title}
+      </summary>
+      {hint ? <p className="mt-1 text-caption text-muted">{hint}</p> : null}
+      <div className="mt-4 flex min-w-0 flex-col gap-4">{children}</div>
+    </details>
   );
 }
 
@@ -265,7 +274,6 @@ export function DeploymentDrawer({
   const others = otherCapabilities(deployment?.spec ?? null);
   const unit = `USD per ${tokenPrice.unit} tokens`;
   const inferredOperations = effectiveOperations(effective, values.model.trim() || undefined);
-  const operationOptions = OPERATION_CLASSES.map((op) => ({ value: op, label: OPERATION_LABEL[op] }));
   const more = PRICE_FIELDS.filter((p) => !p.main);
   const moreSet = more.filter((p) => values.price[p.field] !== '').length;
 
@@ -406,7 +414,30 @@ export function DeploymentDrawer({
           </p>
         ) : null}
 
-        <Group title="Where it runs">
+        <CollapsibleGroup
+          title="Endpoints served"
+          defaultOpen
+          hint="Which playground APIs this deployment answers, when the provider catalog is wrong or incomplete."
+        >
+          <Switch
+            label="Set operations explicitly"
+            checked={values.operationsOverride}
+            onChange={(on) => set('operationsOverride', on)}
+          />
+          {values.operationsOverride ? (
+            <DeploymentOperationPickers
+              value={values.operations}
+              onChange={(ops) => set('operations', ops)}
+            />
+          ) : (
+            <p className="text-caption text-muted">
+              From provider and upstream model:{' '}
+              {operationDisplayLabels(inferredOperations).join(', ') || OPERATION_LABEL.generate}
+            </p>
+          )}
+        </CollapsibleGroup>
+
+        <CollapsibleGroup title="Where it runs">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Region"
@@ -454,9 +485,9 @@ export function DeploymentDrawer({
               </Field>
             ) : null}
           </div>
-        </Group>
+        </CollapsibleGroup>
 
-        <Group title="Requests">
+        <CollapsibleGroup title="Requests">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Default max tokens"
@@ -535,9 +566,9 @@ export function DeploymentDrawer({
               />
             </Field>
           </div>
-        </Group>
+        </CollapsibleGroup>
 
-        <Group
+        <CollapsibleGroup
           title="Capabilities"
           hint={
             others > 0
@@ -595,50 +626,16 @@ export function DeploymentDrawer({
               </Field>
             ))}
           </div>
-          <Field
-            label="Endpoints served"
-            optional
-            hint="Which playground APIs this deployment answers, when the provider catalog is wrong or incomplete."
-          >
-            <div className="flex flex-col gap-3">
-              <Switch
-                label="Set operations explicitly"
-                checked={values.operationsOverride}
-                onChange={(on) => set('operationsOverride', on)}
-              />
-              {values.operationsOverride ? (
-                <MultiSelect
-                  noun="operation"
-                  placeholder="Chat, Embeddings, Speech-to-text, …"
-                  options={operationOptions}
-                  value={values.operations}
-                  onChange={(v) =>
-                    set(
-                      'operations',
-                      v.filter((o): o is OperationClass =>
-                        (OPERATION_CLASSES as readonly string[]).includes(o),
-                      ),
-                    )
-                  }
-                />
-              ) : (
-                <p className="text-caption text-muted">
-                  From provider and upstream model:{' '}
-                  {operationDisplayLabels(inferredOperations).join(', ') || OPERATION_LABEL.generate}
-                </p>
-              )}
-            </div>
-          </Field>
-        </Group>
+        </CollapsibleGroup>
 
-        <Group
+        <CollapsibleGroup
           title="Limits"
           hint="Caps on what the gateway sends this deployment, across every model, key and team."
         >
           <LimitsField rows={values.limits} errors={errors} onChange={(v) => set('limits', v)} />
-        </Group>
+        </CollapsibleGroup>
 
-        <Group
+        <CollapsibleGroup
           title="Price"
           hint="Replaces the list price for every model that uses this deployment. Empty rates use the list price."
         >
@@ -678,7 +675,7 @@ export function DeploymentDrawer({
               ))}
             </div>
           </details>
-        </Group>
+        </CollapsibleGroup>
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
     </Drawer>
