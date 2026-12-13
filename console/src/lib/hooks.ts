@@ -98,16 +98,36 @@ export function useEdited(value: unknown, key: unknown = null): boolean {
   return json !== base.json;
 }
 
-/** Whether `#main` has been scrolled past `threshold` (for compact sticky page headers). */
-export function useMainScrolled(threshold = 16): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const el = document.getElementById('main');
-      if (!el) return () => undefined;
-      el.addEventListener('scroll', onChange, { passive: true });
-      return () => el.removeEventListener('scroll', onChange);
-    },
-    () => (document.getElementById('main')?.scrollTop ?? 0) > threshold,
-    () => false,
-  );
+/** Scroll past this (px) on `#main` before a sticky page header compacts. */
+const HEADER_COMPACT_ON = 48;
+/** Scroll back above this (px) before the header expands again (hysteresis stops layout bounce). */
+const HEADER_COMPACT_OFF = 8;
+
+/**
+ * Whether `#main` has been scrolled enough to compact the sticky page header. Subscribes after
+ * mount (not during hydration) and uses hysteresis so hiding the header's description does not
+ * change scroll height in a way that toggles compact mode in a loop.
+ */
+export function useMainScrolled(): boolean {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById('main');
+    if (!el) return;
+    let frame = 0;
+    const read = () => {
+      const top = el.scrollTop;
+      setCompact((prev) => (prev ? top > HEADER_COMPACT_OFF : top > HEADER_COMPACT_ON));
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    };
+    read();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+  return compact;
 }

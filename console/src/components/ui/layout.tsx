@@ -48,12 +48,12 @@ export function PageHeader({ title, description, context, meta, breadcrumb, acti
   const facts = [description, meta, context].filter(
     (f) => f !== undefined && f !== null && f !== false && f !== '',
   );
-  const showFacts = facts.length > 0 && !compact;
+  const hideFacts = compact && facts.length > 0;
   return (
     <header
       className={cn(
-        'sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-raised px-gutter transition-[padding] duration-150 max-sm:px-gutter-sm',
-        compact ? 'min-h-11 py-2' : 'min-h-14 gap-y-2 py-3',
+        'sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-raised px-gutter max-sm:px-gutter-sm',
+        'min-h-14 gap-y-2 py-3',
       )}
     >
       <div className="min-w-0 flex-[1_1_24rem] max-md:basis-full">
@@ -78,12 +78,20 @@ export function PageHeader({ title, description, context, meta, breadcrumb, acti
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <h1 className="text-page font-semibold tracking-[-0.01em] text-fg">{title}</h1>
           <PageStar />
-          {showFacts ? (
+          {facts.length > 0 ? (
             <>
-              <span aria-hidden="true" className="text-ui text-dim max-md:hidden">
+              <span
+                aria-hidden="true"
+                className={cn('text-ui text-dim max-md:hidden', hideFacts && 'hidden')}
+              >
                 ·
               </span>
-              <p className="min-w-0 text-ui text-muted max-md:basis-full">
+              <p
+                className={cn(
+                  'min-w-0 text-ui text-muted max-md:basis-full',
+                  hideFacts && 'hidden',
+                )}
+              >
                 {facts.map((f, i) => (
                   <span key={i} className="inline-block max-sm:block">
                     {i > 0 ? <span className="px-2 text-dim max-sm:hidden">·</span> : null}
