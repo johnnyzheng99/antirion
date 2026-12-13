@@ -182,6 +182,13 @@ pub(crate) fn missing(deployment: &DeploymentRt, needs: &[Need]) -> Vec<Need> {
 
 /// The endpoint paths a deployment's operation classes serve.
 fn served_paths(d: &DeploymentRt) -> Vec<&'static str> {
+    let serves = |class: &str| {
+        if class == "generate" {
+            d.capabilities.operation("generate") || d.capabilities.operation("vision")
+        } else {
+            d.capabilities.operation(class)
+        }
+    };
     [
         ("generate", "/v1/chat/completions"),
         ("embed", "/v1/embeddings"),
@@ -195,7 +202,7 @@ fn served_paths(d: &DeploymentRt) -> Vec<&'static str> {
         ("audio_task", "/v1/tasks/run"),
     ]
     .into_iter()
-    .filter(|(class, _)| d.capabilities.operation(class))
+    .filter(|(class, _)| serves(class))
     .map(|(_, path)| path)
     .collect()
 }

@@ -287,6 +287,17 @@ mod tests {
     }
 
     #[test]
+    fn deployment_capabilities_operations_accepts_vision() {
+        let mut doc = base();
+        doc["deployments"]["p"]["capabilities"] = json!({
+            "operations": ["generate", "vision"],
+            "vision": true,
+        });
+        let check = check_document(&doc);
+        assert!(check.errors.is_empty(), "{:?}", check.errors);
+    }
+
+    #[test]
     fn enums_name_the_allowed_values() {
         let mut doc = base();
         doc["routes"] = json!({"r": {"tree": {"type": "weighted", "algorithm": "round_robin",

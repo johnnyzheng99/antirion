@@ -271,6 +271,7 @@ export function DeploymentDrawer({
         next.name = next.provider && next.model ? deploymentNameFor(next.provider, next.model) : '';
       return next;
     });
+  const patchValues = (patch: Partial<DeploymentValues>) => setValues((v) => ({ ...v, ...patch }));
   const others = otherCapabilities(deployment?.spec ?? null);
   const unit = `USD per ${tokenPrice.unit} tokens`;
   const inferredOperations = effectiveOperations(effective, values.model.trim() || undefined);
@@ -428,12 +429,20 @@ export function DeploymentDrawer({
             <DeploymentOperationPickers
               value={values.operations}
               onChange={(ops) => {
-                set('operations', ops);
+                const next =
+                  ops.includes('vision') && !ops.includes('generate')
+                    ? [...new Set([...ops, 'generate'])]
+                    : ops;
                 const had = values.operations.includes('vision');
-                const has = ops.includes('vision');
-                if (had !== has) {
-                  set('flags', { ...values.flags, vision: has ? 'yes' : 'inherit' });
-                }
+                const has = next.includes('vision');
+                patchValues(
+                  had === has
+                    ? { operations: next }
+                    : {
+                        operations: next,
+                        flags: { ...values.flags, vision: has ? 'yes' : 'inherit' },
+                      },
+                );
               }}
             />
           ) : (
@@ -597,7 +606,27 @@ export function DeploymentDrawer({
               >
                 <Select
                   value={values.flags[f.name]}
-                  onChange={(v) => set('flags', { ...values.flags, [f.name]: v as TriState })}
+                  onChange={(v) => {
+                    const next = v as TriState;
+                    if (f.name !== 'vision') {
+                      set('flags', { ...values.flags, [f.name]: next });
+                      return;
+                    }
+                    const flags = { ...values.flags, vision: next };
+                    if (next === 'yes') {
+                      const ops = values.operations.includes('vision')
+                        ? values.operations
+                        : [...new Set([...values.operations, 'vision', 'generate'])];
+                      patchValues({ flags, operationsOverride: true, operations: ops });
+                    } else if (next === 'no') {
+                      patchValues({
+                        flags,
+                        operations: values.operations.filter((o) => o !== 'vision'),
+                      });
+                    } else {
+                      set('flags', flags);
+                    }
+                  }}
                   options={[
                     {
                       value: 'inherit',

@@ -31,6 +31,15 @@ describe('effectiveOperations', () => {
       'vision',
     ]);
   });
+
+  it('includes vision when listed in capabilities.operations', () => {
+    expect(
+      effectiveOperations(
+        { operations: { value: ['vision', 'generate'], source: 'deployment' } },
+        'qwen-vl',
+      ),
+    ).toEqual(['vision', 'generate']);
+  });
 });
 
 describe('viewSupportsEndpoint', () => {

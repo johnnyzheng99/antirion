@@ -95,6 +95,8 @@ if (watch) {
       '-w',
       'crates',
       '-w',
+      'schema',
+      '-w',
       'Cargo.toml',
       '-w',
       'Cargo.lock',
