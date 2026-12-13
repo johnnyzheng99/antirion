@@ -49,9 +49,14 @@ export function endpointAllowsStream(endpoint: Endpoint): boolean {
   return endpointUsesChatForm(endpoint);
 }
 
-/** Whether a client may resolve the model by its exact name (same rule as the gateway router). */
+/** Whether the playground may send to this model (enabled; listing visibility does not matter). */
+export function playgroundCallableModel(view: ModelView): boolean {
+  return view.enabled;
+}
+
+/** @deprecated Use {@link playgroundCallableModel}. */
 export function clientResolvableModel(view: ModelView): boolean {
-  return view.enabled && view.model.spec.visibility !== 'internal';
+  return playgroundCallableModel(view);
 }
 
 /** Whether a catalog model belongs in the Decisions form. */
@@ -69,7 +74,7 @@ export function playgroundModelsForEndpoint(
   capabilities: Record<string, DeploymentCapabilities | null> = {},
   deployments: Map<string, DeploymentResource> = new Map(),
 ): ModelView[] {
-  const callable = views.filter(clientResolvableModel);
+  const callable = views.filter(playgroundCallableModel);
   if (endpoint === 'decisions') {
     const eligible = callable.filter(modelEligibleForDecisions);
     if (eligible.length > 0) return eligible;

@@ -4,7 +4,7 @@ import type { ModelView } from '@/features/models/types';
 import type { ModelResource, ProviderResource } from '@/lib/api/types';
 
 import {
-  clientResolvableModel,
+  playgroundCallableModel,
   decisionDataPlaneEndpoint,
   defaultModelForEndpoint,
   modelEligibleForDecisions,
@@ -38,19 +38,20 @@ function view(partial: Partial<ModelView> & Pick<ModelView, 'name'>): ModelView 
   };
 }
 
-describe('clientResolvableModel', () => {
-  it('drops hidden or disabled models from playground resolution', () => {
+describe('playgroundCallableModel', () => {
+  it('includes hidden models but not disabled ones', () => {
     const publicModel = view({ name: 'gpt-4o' });
     const hidden = view({
       name: 'aiserver1llm/qwen4-35b-a3b',
       model: { name: 'aiserver1llm/qwen4-35b-a3b', spec: { visibility: 'internal' }, metadata: meta },
     });
     const off = view({ name: 'off', enabled: false, model: { name: 'off', spec: { enabled: false }, metadata: meta } });
-    expect(clientResolvableModel(publicModel)).toBe(true);
-    expect(clientResolvableModel(hidden)).toBe(false);
-    expect(clientResolvableModel(off)).toBe(false);
+    expect(playgroundCallableModel(publicModel)).toBe(true);
+    expect(playgroundCallableModel(hidden)).toBe(true);
+    expect(playgroundCallableModel(off)).toBe(false);
     expect(playgroundModelsForEndpoint([publicModel, hidden, off], 'chat_completions').map((m) => m.name)).toEqual([
       'gpt-4o',
+      'aiserver1llm/qwen4-35b-a3b',
     ]);
   });
 });

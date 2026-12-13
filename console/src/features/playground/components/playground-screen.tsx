@@ -222,10 +222,15 @@ function Playground() {
   const modelOptions: SelectOption[] = useMemo(
     () =>
       playgroundModelsForEndpoint(views, composer.endpoint, capabilities, deployments).map((v) => {
+        const hidden = v.model.spec.visibility === 'internal';
         return {
           value: v.name,
           label: v.name,
-          ...(v.providers.length ? { description: v.providers.join(', ') } : {}),
+          ...(hidden
+            ? { description: 'Hidden from /v1/models' }
+            : v.providers.length
+              ? { description: v.providers.join(', ') }
+              : {}),
           icon: (
             <ModelMark
               model={v.name}

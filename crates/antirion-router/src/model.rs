@@ -15,7 +15,7 @@ use crate::plan::Captures;
 pub struct ModelRt {
     pub name: String,
     pub enabled: bool,
-    /// `visibility: internal` Models are only reachable from route trees.
+    /// `visibility: internal` Models are omitted from `GET /v1/models` but still resolve by exact name.
     pub public: bool,
     pub owned_by: String,
     /// The route that serves the Model: a named route, or the Model's anonymous route (its name).

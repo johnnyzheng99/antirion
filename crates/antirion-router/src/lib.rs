@@ -217,12 +217,14 @@ pub struct RoutingSnapshot {
 }
 
 impl RoutingSnapshot {
-    /// Resolves a requested name: an exact public Model, then an alias, then the most specific
-    /// matching wildcard.
+    /// Resolves a requested name: an exact enabled Model, then an alias, then the most specific
+    /// matching wildcard. `visibility: internal` only hides a Model from `GET /v1/models`; naming
+    /// it on a request still resolves when enabled.
     #[must_use]
     pub fn resolve(&self, name: &str) -> Option<Resolved> {
-        let usable = |m: &&Arc<ModelRt>| m.enabled && m.public;
-        if let Some(m) = self.models.get(name).filter(usable).filter(|m| !m.wildcard) {
+        let exact = |m: &&Arc<ModelRt>| m.enabled;
+        let wildcard = |m: &&Arc<ModelRt>| m.enabled && m.public;
+        if let Some(m) = self.models.get(name).filter(exact).filter(|m| !m.wildcard) {
             return Some(Resolved {
                 model: Arc::clone(m),
                 alias_params: None,
@@ -231,7 +233,7 @@ impl RoutingSnapshot {
             });
         }
         if let Some((model, params)) = self.aliases.get(name)
-            && let Some(m) = self.models.get(model).filter(usable)
+            && let Some(m) = self.models.get(model).filter(exact)
         {
             return Some(Resolved {
                 model: Arc::clone(m),
@@ -241,7 +243,7 @@ impl RoutingSnapshot {
             });
         }
         self.wildcards.iter().find_map(|w| {
-            let m = self.models.get(&w.model).filter(usable)?;
+            let m = self.models.get(&w.model).filter(wildcard)?;
             Some(Resolved {
                 model: Arc::clone(m),
                 alias_params: None,
@@ -649,7 +651,9 @@ mod tests {
         let alias = s.resolve("m-alias").unwrap();
         assert_eq!((alias.model.name.as_str(), alias.via), ("m", "alias"));
         assert!(alias.alias_params.is_some());
-        assert_eq!(s.resolve("hidden").map(|r| r.via), Some("wildcard"));
+        let hidden = s.resolve("hidden").unwrap();
+        assert_eq!(hidden.via, "exact");
+        assert_eq!(hidden.model.name, "hidden");
         assert_eq!(
             s.resolve("nope").map(|r| r.model.name.clone()).as_deref(),
             Some("*")
