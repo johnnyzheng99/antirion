@@ -44,25 +44,8 @@ export function ModelNarrowingFields({
           />
         </Field>
         <Field
-          label="Labels"
-          optional
-          className="sm:col-span-2"
-          hint="Every label must appear on the model. Use with custom tags such as chat or vision-routed."
-        >
-          <MultiSelect
-            mono
-            creatable
-            noun="label"
-            placeholder="Add labels"
-            options={[]}
-            value={value.labels}
-            onChange={(v) => set('labels', v)}
-          />
-        </Field>
-        <Field
           label="Operations"
           optional
-          className="sm:col-span-2"
           hint="The model must support every operation you pick, same as deployment capabilities."
         >
           <MultiSelect
@@ -78,6 +61,21 @@ export function ModelNarrowingFields({
                 ),
               )
             }
+          />
+        </Field>
+        <Field
+          label="Labels"
+          optional
+          hint="Every label must appear on the model. Use with custom tags such as chat or vision-routed."
+        >
+          <MultiSelect
+            mono
+            creatable
+            noun="label"
+            placeholder="Add labels"
+            options={[]}
+            value={value.labels}
+            onChange={(v) => set('labels', v)}
           />
         </Field>
       </div>
