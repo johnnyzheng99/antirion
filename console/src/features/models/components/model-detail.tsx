@@ -65,6 +65,7 @@ import { MigrationPanel } from './migration-panel';
 import { ModelUsage } from './model-usage';
 import { PoliciesPanel } from './policies-panel';
 import { TierPrices } from './tier-prices';
+import { ModelLabelsPopover, ModelListingToggle } from './model-header-quick';
 
 /** The rates behind "More rates" in the price dialog: per token in the reader's unit, or flat in USD. */
 const MORE_RATES = PRICE_FIELDS.filter((p) => p.field !== 'input' && p.field !== 'output');
@@ -369,10 +370,17 @@ export function ModelDetail({ view, defaults = [], onEdit, onOpenModel }: ModelD
                 · <ProviderMark type={providerType(p)} /> {p}
               </span>
             ))}
-            {(spec.labels ?? []).map((l) => (
-              <Badge key={l}>{l}</Badge>
-            ))}
-            {spec.visibility === 'internal' ? <Badge>Hidden from /v1/models</Badge> : null}
+            <span className="flex items-center gap-1.5">
+              ·{' '}
+              <ModelListingToggle
+                model={view.name}
+                listed={spec.visibility !== 'internal'}
+                canEdit={canToggle}
+              />
+            </span>
+            <span className="flex items-center gap-1.5">
+              · <ModelLabelsPopover model={view.name} labels={spec.labels ?? []} canEdit={canToggle} />
+            </span>
           </span>
         }
         title={
