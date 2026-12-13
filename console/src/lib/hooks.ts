@@ -97,3 +97,17 @@ export function useEdited(value: unknown, key: unknown = null): boolean {
   }
   return json !== base.json;
 }
+
+/** Whether `#main` has been scrolled past `threshold` (for compact sticky page headers). */
+export function useMainScrolled(threshold = 16): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const el = document.getElementById('main');
+      if (!el) return () => undefined;
+      el.addEventListener('scroll', onChange, { passive: true });
+      return () => el.removeEventListener('scroll', onChange);
+    },
+    () => (document.getElementById('main')?.scrollTop ?? 0) > threshold,
+    () => false,
+  );
+}

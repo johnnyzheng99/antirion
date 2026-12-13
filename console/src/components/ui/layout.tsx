@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { Children, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
+import { useMainScrolled } from '@/lib/hooks';
 import { activeNav, navItem } from '@/lib/nav';
 
 import { Dot, type Tone } from './badge';
@@ -43,11 +44,18 @@ export interface PageHeaderProps {
  * takes its own line.
  */
 export function PageHeader({ title, description, context, meta, breadcrumb, actions }: PageHeaderProps) {
+  const compact = useMainScrolled();
   const facts = [description, meta, context].filter(
     (f) => f !== undefined && f !== null && f !== false && f !== '',
   );
+  const showFacts = facts.length > 0 && !compact;
   return (
-    <header className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-raised px-gutter py-3 max-sm:px-gutter-sm">
+    <header
+      className={cn(
+        'sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-raised px-gutter transition-[padding] duration-150 max-sm:px-gutter-sm',
+        compact ? 'min-h-11 py-2' : 'min-h-14 gap-y-2 py-3',
+      )}
+    >
       <div className="min-w-0 flex-[1_1_24rem] max-md:basis-full">
         {breadcrumb && breadcrumb.length > 0 ? (
           <nav aria-label="Breadcrumb" className="mb-0.5">
@@ -70,7 +78,7 @@ export function PageHeader({ title, description, context, meta, breadcrumb, acti
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <h1 className="text-page font-semibold tracking-[-0.01em] text-fg">{title}</h1>
           <PageStar />
-          {facts.length > 0 ? (
+          {showFacts ? (
             <>
               <span aria-hidden="true" className="text-ui text-dim max-md:hidden">
                 ·
