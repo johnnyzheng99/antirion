@@ -31,7 +31,7 @@ import { useUrlFilters } from '@/lib/url-filters';
 import { PlaygroundLink } from '@/features/playground/components/playground-link';
 import { AddProviderDrawer } from '@/features/providers/components/add-provider-drawer';
 
-import { formatContext, MODALITY_LABEL } from '../catalog';
+import { formatContext, MODALITY_FILTER_ORDER, MODALITY_LABEL } from '../catalog';
 import { operationDisplayLabels } from '../operations';
 import {
   filterModels,
@@ -278,13 +278,9 @@ export function ModelsScreen() {
   const countListed = (pred: (v: ModelView) => boolean) => listed.filter(pred).length;
   const noProviders = providersSlot.data !== null && providers.size === 0;
   const labels = [...new Set(listed.flatMap((v) => v.model.spec.labels ?? []))].sort();
-  const modalities = [
-    ...new Set(
-      (Object.keys(MODALITY_LABEL) as Modality[]).filter((m) =>
-        listed.some((v) => modalityMatchesFilter(v.operations, m)),
-      ),
-    ),
-  ];
+  const modalities = MODALITY_FILTER_ORDER.filter((m) =>
+    listed.some((v) => modalityMatchesFilter(v.operations, m)),
+  );
   const defaultsOf = (name: string) =>
     Object.entries(routing?.spec.default_models ?? {})
       .filter(([, m]) => m === name)

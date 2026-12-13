@@ -46,9 +46,11 @@ export function capability(caps: Caps | undefined, name: string): unknown {
 }
 
 const BY_NAME: [RegExp, Modality][] = [
+  [/clef|systemone|jev|decision/i, 'decisions'],
   [/rerank/i, 'rerank'],
   [/embed/i, 'embeddings'],
-  [/whisper|transcribe|tts|speech|audio/i, 'audio'],
+  [/whisper|transcrib/i, 'transcribe'],
+  [/tts|text-to-speech/i, 'speech'],
   [/dall-e|image|imagen|flux|stable-diffusion/i, 'image'],
 ];
 
@@ -64,7 +66,10 @@ export function modalityFor(caps: Caps | undefined, upstream: string | undefined
     if (ops.includes('embed')) return 'embeddings';
     if (ops.includes('rerank')) return 'rerank';
     if (ops.includes('image_generate')) return 'image';
-    if (ops.includes('transcribe') || ops.includes('speech') || ops.includes('audio_task')) return 'audio';
+    if (ops.includes('transcribe')) return 'transcribe';
+    if (ops.includes('speech')) return 'speech';
+    if (ops.includes('audio_task')) return 'audio_task';
+    if (ops.includes('decide') || ops.includes('systemone')) return 'decisions';
     return 'other';
   }
   for (const [re, m] of BY_NAME) if (upstream && re.test(upstream)) return m;
@@ -76,9 +81,25 @@ export const MODALITY_LABEL: Record<Modality, string> = {
   embeddings: 'Embeddings',
   rerank: 'Rerank',
   image: 'Image',
-  audio: 'Audio',
+  speech: 'Text-to-speech',
+  transcribe: 'Speech-to-text',
+  audio_task: 'Aligned speech-to-text',
+  decisions: 'Decisions / System One',
   other: 'Other',
 };
+
+/** Order of modality chips on the Models list (subset with listed models only). */
+export const MODALITY_FILTER_ORDER: Modality[] = [
+  'chat',
+  'embeddings',
+  'rerank',
+  'image',
+  'speech',
+  'transcribe',
+  'audio_task',
+  'decisions',
+  'other',
+];
 
 const TAGS: [string, string][] = [
   ['vision', 'Vision'],

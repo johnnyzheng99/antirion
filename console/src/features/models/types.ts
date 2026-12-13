@@ -7,7 +7,16 @@ export type Lifecycle = 'preview' | 'ga' | 'restricted' | 'deprecated';
 export const LIFECYCLES: Lifecycle[] = ['ga', 'preview', 'restricted', 'deprecated'];
 export const BUILTIN_TIERS = ['frontier', 'advanced', 'balanced', 'basic', 'fast', 'specialized'] as const;
 
-export type Modality = 'chat' | 'embeddings' | 'rerank' | 'image' | 'audio' | 'other';
+export type Modality =
+  | 'chat'
+  | 'embeddings'
+  | 'rerank'
+  | 'image'
+  | 'speech'
+  | 'transcribe'
+  | 'audio_task'
+  | 'decisions'
+  | 'other';
 
 export interface ModelView {
   model: ModelResource;
@@ -123,23 +132,66 @@ export function lifecycleTone(state: Lifecycle): 'success' | 'info' | 'warn' | '
   }
 }
 
-/** Primary modality for filters from one or more operation classes. */
+/** Modalities with their own filter chip (everything else rolls into Other). */
+export const FEATURED_MODALITIES: Modality[] = [
+  'chat',
+  'embeddings',
+  'rerank',
+  'image',
+  'speech',
+  'transcribe',
+  'audio_task',
+  'decisions',
+];
+
+/** The modality filter one operation class maps to. */
+export function operationFilterModality(op: OperationClass): Modality {
+  switch (op) {
+    case 'generate':
+    case 'vision':
+      return 'chat';
+    case 'embed':
+      return 'embeddings';
+    case 'rerank':
+      return 'rerank';
+    case 'image_generate':
+      return 'image';
+    case 'speech':
+      return 'speech';
+    case 'transcribe':
+      return 'transcribe';
+    case 'audio_task':
+      return 'audio_task';
+    case 'decide':
+    case 'systemone':
+      return 'decisions';
+    default:
+      return 'other';
+  }
+}
+
+/** Primary modality badge from the union of leaf operations (first match in priority order). */
 export function modalityOf(operations: string[] | undefined): Modality {
   if (!operations || operations.length === 0) return 'other';
-  if (operations.includes('generate')) return 'chat';
-  if (operations.includes('embed')) return 'embeddings';
-  if (operations.includes('rerank')) return 'rerank';
-  if (operations.includes('image_generate')) return 'image';
-  if (operations.includes('transcribe') || operations.includes('speech') || operations.includes('audio_task'))
-    return 'audio';
+  const ops = operations as OperationClass[];
+  if (ops.includes('generate')) return 'chat';
+  if (ops.includes('embed')) return 'embeddings';
+  if (ops.includes('rerank')) return 'rerank';
+  if (ops.includes('image_generate')) return 'image';
+  if (ops.includes('transcribe')) return 'transcribe';
+  if (ops.includes('speech')) return 'speech';
+  if (ops.includes('audio_task')) return 'audio_task';
+  if (ops.includes('decide') || ops.includes('systemone')) return 'decisions';
   return 'other';
 }
 
 /** Whether a model matches a modality filter from its operation union. */
 export function modalityMatchesFilter(operations: OperationClass[], modality: Modality): boolean {
   if (operations.length === 0) return modality === 'other';
-  const tags = new Set<Modality>();
-  for (const op of operations) tags.add(modalityOf([op]));
+  const tags = new Set(operations.map(operationFilterModality));
+  if (modality === 'other') {
+    return ![...tags].some((t) => FEATURED_MODALITIES.includes(t));
+  }
   return tags.has(modality);
 }
 

@@ -10,7 +10,12 @@ import {
   fromModelSpec,
   modelNameFor,
 } from '../form';
-import { collectLeaves, fallbackChain, modalityOf } from '../types';
+import {
+  collectLeaves,
+  fallbackChain,
+  modalityMatchesFilter,
+  modalityOf,
+} from '../types';
 import { paramCount, paramRows, paramsError, paramsOf, withAlias } from '../components/alias-dialog';
 
 const routes = new Map<string, RouteResource>([
@@ -41,6 +46,18 @@ describe('route trees', () => {
   it('derives the modality from operations', () => {
     expect(modalityOf(['generate', 'embed'])).toBe('chat');
     expect(modalityOf(['embed'])).toBe('embeddings');
+    expect(modalityOf(['speech'])).toBe('speech');
+    expect(modalityOf(['decide'])).toBe('decisions');
+  });
+
+  it('filters modalities without duplicating chat models under Other', () => {
+    expect(modalityMatchesFilter(['generate'], 'chat')).toBe(true);
+    expect(modalityMatchesFilter(['generate'], 'other')).toBe(false);
+    expect(modalityMatchesFilter(['speech'], 'other')).toBe(false);
+    expect(modalityMatchesFilter(['systemone'], 'decisions')).toBe(true);
+    expect(modalityMatchesFilter(['audio_task'], 'transcribe')).toBe(false);
+    expect(modalityMatchesFilter(['custom'], 'other')).toBe(true);
+    expect(modalityMatchesFilter(['generate', 'custom'], 'other')).toBe(false);
   });
 });
 
