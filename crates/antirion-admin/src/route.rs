@@ -298,19 +298,30 @@ async fn authenticated(
         parts.method,
         Method::POST | Method::PUT | Method::PATCH | Method::DELETE
     );
-    if session.is_some()
-        && unsafe_method
-        && !session::write_origin_allowed(
-            rt.gens.load().identity.settings.public_origin.as_deref(),
-            rt.statics.public_origin.as_deref(),
-            &parts.headers,
-        )
-    {
-        return Err(AdminError::new(
-            StatusCode::FORBIDDEN,
-            "forbidden",
-            "A cookie-authenticated write must come from the admin plane's origin.",
-        ));
+    if session.is_some() && unsafe_method {
+        let snap = rt.gens.load();
+        let configured = snap.identity.settings.public_origin.as_deref();
+        let node = rt.statics.public_origin.as_deref();
+        let allowed = if rt.test.is_some() {
+            session::write_origin_allowed_test(configured, node, &parts.headers)
+        } else {
+            session::write_origin_allowed(configured, node, &parts.headers)
+        };
+        if !allowed {
+            let sent = parts
+                .headers
+                .get(ORIGIN)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("(missing)");
+            let expected = configured.or(node).unwrap_or("(not configured)");
+            let message = format!(
+                "A cookie-authenticated write must come from the admin plane's origin ({expected}). \
+                 This request came from {sent}. After importing live configuration locally, set \
+                 Sign-in → Console address to your browser's origin, or run the gateway with \
+                 --test-mode when using a local console."
+            );
+            return Err(AdminError::new(StatusCode::FORBIDDEN, "forbidden", message));
+        }
     }
     let body = read(body, limit, "The document is too large.").await?;
     let call = Call {

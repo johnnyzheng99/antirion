@@ -166,7 +166,7 @@ fn write_private_bytes(path: &Path, content: &[u8]) -> anyhow::Result<()> {
     Ok(std::fs::write(path, content)?)
 }
 
-fn statics(doc: &Value, v: &StaticView, no_config: Option<&NoConfig>) -> Statics {
+fn statics(doc: &Value, v: &StaticView, no_config: Option<&NoConfig>, test_mode: bool) -> Statics {
     let mut static_doc = Map::new();
     for key in STATIC_KEYS {
         if let Some(value) = doc.get(*key) {
@@ -223,7 +223,13 @@ fn statics(doc: &Value, v: &StaticView, no_config: Option<&NoConfig>) -> Statics
                 .to_owned(),
             data_plane_url: v.admin.ui.data_plane_url.clone(),
         },
-        public_origin: no_config.map(|n| n.public_origin.clone()),
+        public_origin: no_config
+            .map(|n| n.public_origin.clone())
+            .or_else(|| {
+                test_mode
+                    .then(|| std::env::var("ANTIRION_PUBLIC_ORIGIN").ok())
+                    .flatten()
+            }),
     }
 }
 
@@ -522,7 +528,7 @@ pub async fn start(opts: ServeOptions) -> anyhow::Result<Node> {
     let first = antirion_runtime::snapshot::build(state, secret_paths, secrets.as_ref(), &pepper)
         .map_err(|e| anyhow!(render_errors(&e)))?;
     let test = opts.test_mode.then(|| Arc::new(TestMode::new()));
-    let statics = statics(&doc, &static_view, no_config);
+    let statics = statics(&doc, &static_view, no_config, opts.test_mode);
     let rt = Arc::new(Runtime::new(RuntimeParts {
         first,
         test: test.clone(),

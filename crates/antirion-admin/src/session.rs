@@ -263,10 +263,26 @@ pub(crate) fn write_origin_allowed(
     node: Option<&str>,
     headers: &HeaderMap,
 ) -> bool {
+    if configured.is_some_and(|c| origin_allowed(Some(c), headers)) {
+        return true;
+    }
     match configured {
-        Some(_) => origin_allowed(configured, headers),
+        Some(_) => false,
         None => origin_allowed(None, headers) || node.is_some_and(|n| origin_allowed(Some(n), headers)),
     }
+}
+
+/// Test mode: also accept the dev console origin (`ANTIRION_PUBLIC_ORIGIN` on the node) and the
+/// admin listener's own origin (embedded `/ui/`), when the applied document still pins production.
+pub(crate) fn write_origin_allowed_test(
+    configured: Option<&str>,
+    node: Option<&str>,
+    headers: &HeaderMap,
+) -> bool {
+    if write_origin_allowed(configured, node, headers) {
+        return true;
+    }
+    node.is_some_and(|n| origin_allowed(Some(n), headers)) || origin_allowed(None, headers)
 }
 
 #[cfg(test)]
@@ -310,5 +326,7 @@ mod tests {
         );
         assert!(write_origin_allowed(None, node, &h));
         assert!(!write_origin_allowed(None, None, &h));
+        assert!(!write_origin_allowed(Some("https://gw.example"), node, &h));
+        assert!(write_origin_allowed_test(Some("https://gw.example"), node, &h));
     }
 }
