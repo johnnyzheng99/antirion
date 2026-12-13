@@ -7,6 +7,7 @@ import { OPERATION_CLASSES, OPERATION_LABEL, type OperationClass } from '../oper
 /** Clearer on the deployment drawer than the short list labels. */
 const DEPLOYMENT_OPERATION_LABEL: Record<OperationClass, string> = {
   ...OPERATION_LABEL,
+  vision: 'Vision (image input)',
   audio_task: 'Aligned speech-to-text',
 };
 

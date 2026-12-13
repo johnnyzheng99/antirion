@@ -77,6 +77,7 @@ pub const OPERATIONS: &[&str] = &[
     "generate",
     "embed",
     "image_generate",
+    "vision",
     "transcribe",
     "speech",
     "moderate",
@@ -316,6 +317,19 @@ impl Capabilities {
         if self.unrestricted() {
             return true;
         }
+        if class == "vision" {
+            for layer in [&self.deployment, &self.provider, &self.catalog] {
+                if layer.get("vision").and_then(Value::as_bool) == Some(true) {
+                    return true;
+                }
+                if let Some(list) = layer.get("operations").and_then(Value::as_array) {
+                    if list.iter().any(|o| o.as_str() == Some("vision")) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
         for layer in [&self.deployment, &self.provider, &self.catalog] {
             if let Some(list) = layer.get("operations").and_then(Value::as_array) {
                 return list.iter().any(|o| o.as_str() == Some(class));
@@ -347,6 +361,21 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn vision_operation_follows_capability_or_operations_list() {
+        let with_flag =
+            Capabilities::resolve(ProviderType::OpenAi, None, Some(&json!({"vision": true})));
+        assert!(with_flag.operation("vision"));
+        let with_op = Capabilities::resolve(
+            ProviderType::OpenAi,
+            None,
+            Some(&json!({"operations": ["vision", "generate"]})),
+        );
+        assert!(with_op.operation("vision"));
+        let plain = Capabilities::resolve(ProviderType::OpenAi, None, None);
+        assert!(!plain.operation("vision"));
+    }
 
     #[test]
     fn cloudflare_serves_openai_compatible_operations() {

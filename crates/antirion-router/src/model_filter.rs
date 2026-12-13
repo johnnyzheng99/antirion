@@ -187,6 +187,9 @@ fn model_operations(doc: &Value, tree: &Value) -> HashSet<String> {
                 }
             }
         }
+        if spec.pointer("/capabilities/vision").and_then(Value::as_bool) == Some(true) {
+            out.insert("vision".to_owned());
+        }
         if out.is_empty() {
             let upstream = spec.get("model").and_then(Value::as_str).unwrap_or_default();
             for o in infer_operations(upstream) {
@@ -199,7 +202,7 @@ fn model_operations(doc: &Value, tree: &Value) -> HashSet<String> {
 
 fn all_operation_classes() -> HashSet<String> {
     [
-        "generate", "embed", "image_generate", "transcribe", "speech", "moderate", "rerank",
+        "generate", "embed", "image_generate", "vision", "transcribe", "speech", "moderate", "rerank",
         "count_tokens", "files", "batches", "realtime", "systemone", "decide", "audio_task",
         "custom",
     ]

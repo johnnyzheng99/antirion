@@ -6693,7 +6693,7 @@ export interface components {
         Capabilities: {
             unrestricted?: boolean;
             dialects?: components["schemas"]["Dialect"][];
-            operations?: ("generate" | "embed" | "image_generate" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
+            operations?: ("generate" | "embed" | "image_generate" | "vision" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
             streaming?: boolean;
             stream_usage?: boolean;
             tools?: boolean;
@@ -7090,7 +7090,7 @@ export interface components {
             placement?: "cloud" | "local";
             pace?: "ultra" | "fast" | "standard";
             labels?: string[];
-            operations?: ("generate" | "embed" | "image_generate" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
+            operations?: ("generate" | "embed" | "image_generate" | "vision" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
         };
         Node_route: {
             type?: "deployment" | "provider_model" | "route" | "fallback" | "weighted" | "least_latency" | "least_busy" | "least_cost" | "conditional" | "classifier" | "cost_quality" | "pool" | "tier" | "block";
@@ -9364,7 +9364,7 @@ export interface components {
                 Capabilities: {
                     unrestricted?: boolean;
                     dialects?: components["schemas"]["Dialect"][];
-                    operations?: ("generate" | "embed" | "image_generate" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
+                    operations?: ("generate" | "embed" | "image_generate" | "vision" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
                     streaming?: boolean;
                     stream_usage?: boolean;
                     tools?: boolean;
@@ -11723,7 +11723,7 @@ export interface components {
                     placement?: "cloud" | "local";
                     pace?: "ultra" | "fast" | "standard";
                     labels?: string[];
-                    operations?: ("generate" | "embed" | "image_generate" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
+                    operations?: ("generate" | "embed" | "image_generate" | "vision" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
                 };
                 Node_tier: {
                     type?: "deployment" | "provider_model" | "route" | "fallback" | "weighted" | "least_latency" | "least_busy" | "least_cost" | "conditional" | "classifier" | "cost_quality" | "pool" | "tier" | "block";

@@ -427,7 +427,14 @@ export function DeploymentDrawer({
           {values.operationsOverride ? (
             <DeploymentOperationPickers
               value={values.operations}
-              onChange={(ops) => set('operations', ops)}
+              onChange={(ops) => {
+                set('operations', ops);
+                const had = values.operations.includes('vision');
+                const has = ops.includes('vision');
+                if (had !== has) {
+                  set('flags', { ...values.flags, vision: has ? 'yes' : 'inherit' });
+                }
+              }}
             />
           ) : (
             <p className="text-caption text-muted">

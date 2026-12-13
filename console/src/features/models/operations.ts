@@ -6,6 +6,7 @@ import type { ModelView } from './types';
 /** Operation classes in gateway config (`capabilities.operations`). */
 export const OPERATION_CLASSES = [
   'generate',
+  'vision',
   'embed',
   'image_generate',
   'transcribe',
@@ -27,8 +28,9 @@ export type OperationClass = (typeof OPERATION_CLASSES)[number];
 /** Labels aligned with the playground endpoint picker. */
 export const OPERATION_LABEL: Record<OperationClass, string> = {
   generate: 'Chat',
+  vision: 'Vision',
   embed: 'Embeddings',
-  image_generate: 'Image',
+  image_generate: 'Image generation',
   transcribe: 'Speech-to-text',
   speech: 'Text-to-speech',
   moderate: 'Moderation',
@@ -86,8 +88,11 @@ export function effectiveOperations(
 ): OperationClass[] {
   if (capability(caps, 'unrestricted') === true) return [...OPERATION_CLASSES];
   const ops = asOperationList(capability(caps, 'operations'));
-  if (ops.length > 0) return ops;
-  return inferOperationsFromUpstream(upstream);
+  const base = ops.length > 0 ? ops : inferOperationsFromUpstream(upstream);
+  if (stated(caps, 'vision') === true && !base.includes('vision')) {
+    return [...base, 'vision'];
+  }
+  return base;
 }
 
 /** Operations set explicitly on the deployment (not inherited type defaults). */

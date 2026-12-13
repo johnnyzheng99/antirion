@@ -24,6 +24,13 @@ describe('effectiveOperations', () => {
   it('infers transcribe from upstream name when unset', () => {
     expect(effectiveOperations(undefined, 'openai/whisper-large')).toEqual(['transcribe']);
   });
+
+  it('includes vision when the deployment capability flag is on', () => {
+    expect(effectiveOperations({ vision: { value: true, source: 'deployment' } }, 'gpt-4o')).toEqual([
+      'generate',
+      'vision',
+    ]);
+  });
 });
 
 describe('viewSupportsEndpoint', () => {
