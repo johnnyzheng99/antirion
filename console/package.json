@@ -17,6 +17,7 @@
   },
   "scripts": {
     "dev": "next dev --port 3001",
+    "dev:all": "node scripts/dev-all.mjs",
     "dev:mock": "msw init public --no-save && NEXT_PUBLIC_API_MOCKS=1 next dev --port 3001",
     "build": "next build && node scripts/externalize-inline.mjs out",
     "serve": "node scripts/serve.mjs",
