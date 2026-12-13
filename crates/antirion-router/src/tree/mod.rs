@@ -120,7 +120,7 @@ pub enum NodeKind {
     Pool(Arc<PoolSpec>),
     /// Ends the request as a guardrail block, with no upstream call.
     Block(Arc<Block>),
-    /// Children are the tier's member Models, in name order.
+    /// Children are the tier's member Models (`tier_weight` desc for fallback and weighted, else name).
     Tier(Arc<TierSpec>),
     /// A tier member: one child, the Model's route tree, ineligible from its end of life.
     Member {

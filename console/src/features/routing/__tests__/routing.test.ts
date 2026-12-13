@@ -199,6 +199,17 @@ describe('routing rules', () => {
       strategy: 'least_latency',
       include_preview: true,
     });
+    expect(
+      toRule({
+        ...base,
+        strategy: 'tier',
+        tier: { tier: 'balanced', strategy: 'least_busy', includePreview: false },
+      }).target,
+    ).toEqual({
+      type: 'tier',
+      tier: 'balanced',
+      strategy: 'least_busy',
+    });
     const fallback = toRule({
       ...base,
       strategy: 'fallback',

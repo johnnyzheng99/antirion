@@ -17,7 +17,7 @@ import { blankModelFilter, modelFilterFrom, type ModelFilterDraft } from './mode
 
 export type GroupStrategy = Exclude<Strategy, 'composite'>;
 type StickyKind = '' | 'session' | 'end_user' | 'key' | 'header' | 'metadata';
-type TierStrategy = 'least_cost' | 'least_latency' | 'weighted' | 'fallback';
+type TierStrategy = 'least_cost' | 'least_latency' | 'least_busy' | 'weighted' | 'fallback';
 
 export interface RuleGroupDraft {
   key: string;

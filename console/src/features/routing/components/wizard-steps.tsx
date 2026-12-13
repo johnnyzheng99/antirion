@@ -20,6 +20,7 @@ import {
   movesOn,
   type RuleDraft,
   type StickyKind,
+  TIER_STRATEGY_OPTIONS,
 } from '../draft';
 import { blankGroup, type GroupStrategy, type RuleGroupDraft } from '../groups';
 import { type Condition, FIELDS, GUARD_FIELDS, OPERATORS, STRATEGIES, type Target, TRIGGERS } from '../types';
@@ -651,16 +652,14 @@ export function StrategyTargetFields({
             }))}
           />
         </Field>
-        <Field label="Pick">
+        <Field
+          label="Pick"
+          hint="Weighted split and Try primary, then fall back use each model's tier weight (higher = more traffic or tried first). Other picks ignore tier weight."
+        >
           <Select
             value={draft.tier.strategy}
             onChange={(v) => set('tier', { ...draft.tier, strategy: v as RuleDraft['tier']['strategy'] })}
-            options={[
-              { value: 'least_cost', label: 'The cheapest model' },
-              { value: 'least_latency', label: 'The fastest model' },
-              { value: 'weighted', label: 'Each model in turn' },
-              { value: 'fallback', label: 'The first model, then the next' },
-            ]}
+            options={TIER_STRATEGY_OPTIONS}
           />
         </Field>
         <Checkbox

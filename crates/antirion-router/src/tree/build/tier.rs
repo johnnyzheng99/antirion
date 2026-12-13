@@ -1,6 +1,7 @@
-//! `tier` nodes: the enabled Models carrying a tier become the node's members, in name order,
-//! each inlined as its route tree under a member node that stops serving at the Model's end of life.
-//! A Model served by a disabled named route is not a member.
+//! `tier` nodes: the enabled Models carrying a tier become the node's members, each inlined as
+//! its route tree under a member node that stops serving at the Model's end of life. Members are
+//! ordered by `tier_weight` (descending) for `fallback` and `weighted` strategies, else by model
+//! name. A Model served by a disabled named route is not a member.
 
 use std::sync::Arc;
 
@@ -13,6 +14,13 @@ use crate::model_filter::{model_matches_filter, parse_model_filter};
 use crate::tree::{Algorithm, NodeKind, TierSpec};
 
 /// Whether a Model's own tree is a tier node: its inline target, or the root of its named route.
+fn tier_weight(m: &Value) -> u32 {
+    m.get("tier_weight")
+        .and_then(Value::as_u64)
+        .and_then(|w| u32::try_from(w).ok())
+        .unwrap_or(1)
+}
+
 fn targets_a_tier(doc: &Value, m: &Value) -> bool {
     let is_tier = |t: Option<&Value>| t.and_then(|t| t.get("type")).and_then(Value::as_str) == Some("tier");
     if is_tier(m.get("target")) {
@@ -62,6 +70,10 @@ impl Builder<'_, '_> {
                     decay: self.cx.default_decay,
                 },
             ),
+            Some("least_busy") => (
+                "least_busy",
+                NodeKind::LeastBusy { cluster: false },
+            ),
             Some("weighted") => (
                 "weighted",
                 NodeKind::Weighted {
@@ -99,7 +111,16 @@ impl Builder<'_, '_> {
                             .is_some_and(|tree| model_matches_filter(doc, m, tree, &filter)))
             })
             .collect();
-        members.sort_unstable_by(|a, b| a.0.cmp(b.0));
+        let by_weight = matches!(strategy, "fallback" | "weighted");
+        members.sort_unstable_by(|a, b| {
+            if by_weight {
+                tier_weight(b.1)
+                    .cmp(&tier_weight(a.1))
+                    .then_with(|| a.0.cmp(b.0))
+            } else {
+                a.0.cmp(b.0)
+            }
+        });
         let mut children = Vec::new();
         for (name, m) in members {
             if self.stack.contains(name) {
@@ -121,7 +142,7 @@ impl Builder<'_, '_> {
                 },
                 parent: Some(index),
                 children: Vec::new(),
-                weight: 1,
+                weight: tier_weight(m),
                 segment: Some(name.clone()),
                 path: member_path.clone(),
                 params: None,

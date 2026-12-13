@@ -7325,7 +7325,7 @@ export interface components {
             mirror?: components["schemas"]["Mirror"];
             weight?: components["schemas"]["Weight"];
             tier: components["schemas"]["$defs-Tier"];
-            strategy?: "least_cost" | "least_latency" | "weighted" | "fallback";
+            strategy?: "least_cost" | "least_latency" | "least_busy" | "weighted" | "fallback";
             include_preview?: boolean;
             model_filter?: components["schemas"]["ModelFilter"];
         };
@@ -8137,6 +8137,7 @@ export interface components {
             enabled?: boolean;
             policies?: components["schemas"]["PoliciesModelRoute"];
             tier?: components["schemas"]["$defs-Tier"];
+            tier_weight?: components["schemas"]["Weight"];
             lifecycle?: {
                 state?: "preview" | "ga" | "restricted" | "deprecated";
                 eol_at?: components["schemas"]["RfcTime"];
@@ -9950,6 +9951,7 @@ export interface components {
                     enabled?: boolean;
                     policies?: components["schemas"]["PoliciesModelRoute"];
                     tier?: components["schemas"]["$defs-Tier"];
+                    tier_weight?: components["schemas"]["Weight"];
                     lifecycle?: {
                         state?: "preview" | "ga" | "restricted" | "deprecated";
                         eol_at?: components["schemas"]["RfcTime"];
@@ -11733,7 +11735,7 @@ export interface components {
                     mirror?: components["schemas"]["Mirror"];
                     weight?: components["schemas"]["Weight"];
                     tier: components["schemas"]["$defs-Tier"];
-                    strategy?: "least_cost" | "least_latency" | "weighted" | "fallback";
+                    strategy?: "least_cost" | "least_latency" | "least_busy" | "weighted" | "fallback";
                     include_preview?: boolean;
                     model_filter?: components["schemas"]["ModelFilter"];
                 };

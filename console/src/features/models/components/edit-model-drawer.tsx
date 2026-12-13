@@ -239,6 +239,19 @@ export function EditModelDrawer({
           <Field label="Tier" error={errors.tier}>
             <Select value={values.tier} onChange={(v) => set('tier', v)} options={tierOptions} />
           </Field>
+          <Field
+            label="Tier weight"
+            optional
+            error={errors.tierWeight}
+            hint="For weighted split and try primary, then fall back on this tier. Higher = more traffic or tried first."
+          >
+            <Input
+              value={values.tierWeight}
+              onChange={(e) => set('tierWeight', e.target.value)}
+              placeholder="1"
+              inputMode="numeric"
+            />
+          </Field>
           <Field label="Status">
             <Select
               value={values.lifecycle}

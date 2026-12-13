@@ -5826,6 +5826,11 @@
         "tier": {
           "$ref": "#/$defs/Tier"
         },
+        "tier_weight": {
+          "$ref": "#/$defs/Weight",
+          "default": 1,
+          "description": "Relative priority within the tier for `strategy: weighted` (traffic share) and `strategy: fallback` (try higher weights first). Defaults to 1."
+        },
         "lifecycle": {
           "type": "object",
           "properties": {
@@ -16775,6 +16780,7 @@
           "enum": [
             "least_cost",
             "least_latency",
+            "least_busy",
             "weighted",
             "fallback"
           ],

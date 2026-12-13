@@ -778,6 +778,19 @@ export function AddModelDrawer({
               <Field label="Tier" error={errors.tier} required hint="Groups models by what they’re for.">
                 <Select value={values.tier} onChange={(v) => set('tier', v)} options={tierOptions} />
               </Field>
+              <Field
+                label="Tier weight"
+                optional
+                error={errors.tierWeight}
+                hint="For weighted split and try primary, then fall back. Higher = more traffic or tried first."
+              >
+                <Input
+                  value={values.tierWeight}
+                  onChange={(e) => set('tierWeight', e.target.value)}
+                  placeholder="1"
+                  inputMode="numeric"
+                />
+              </Field>
               <Field label="Status" hint={STATUS_HINTS[values.lifecycle]}>
                 <Select
                   value={values.lifecycle}

@@ -391,7 +391,7 @@ fn tier_members_follow_the_document() {
     assert_eq!(
         before,
         ["a", "b"],
-        "members in name order, preview and disabled left out"
+        "equal tier weight, then model name order; preview and disabled left out"
     );
     let after: Vec<String> = walk_steps(r, 11_000_000, vec![])
         .into_iter()
@@ -402,6 +402,26 @@ fn tier_members_follow_the_document() {
         json!({"deployments": {"a": {}}, "models": {"m": {"target": {"type": "tier", "tier": "huge"}}}});
     let errors = crate::compile(&unknown).expect_err("unknown tier");
     assert!(errors.iter().any(|e| e.path == "models.m.target.tier"));
+}
+
+#[test]
+fn tier_fallback_orders_by_tier_weight() {
+    let doc = json!({
+        "deployments": {"a": {}, "b": {}, "c": {}},
+        "models": {
+            "fast": {"target": {"type": "tier", "tier": "fast", "strategy": "fallback"}},
+            "alpha": {"tier": "fast", "target": "a", "tier_weight": 1},
+            "beta": {"tier": "fast", "target": "b", "tier_weight": 10},
+            "gamma": {"tier": "fast", "target": "c", "tier_weight": 5},
+        }
+    });
+    let snap = crate::compile(&doc).expect("compiles");
+    let r = &snap.model_routes["fast"].tree;
+    let deps: Vec<String> = walk_steps(r, 0, vec![])
+        .into_iter()
+        .map(|s| s.deployment)
+        .collect();
+    assert_eq!(deps, ["b", "c", "a"], "higher tier_weight first, then name");
 }
 
 #[test]

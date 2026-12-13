@@ -46,7 +46,17 @@ import {
 } from './types';
 
 export type StickyKind = '' | 'session' | 'end_user' | 'key' | 'header' | 'metadata';
-export type TierStrategy = 'least_cost' | 'least_latency' | 'weighted' | 'fallback';
+export type TierStrategy = 'least_cost' | 'least_latency' | 'least_busy' | 'weighted' | 'fallback';
+
+/** Tier “Pick” choices, in the same order as overlapping entries in the rule strategy list. */
+export const TIER_STRATEGY_OPTIONS: { value: TierStrategy; label: string }[] = [
+  { value: 'fallback', label: 'Try primary, then fall back' },
+  { value: 'weighted', label: 'Weighted split' },
+  { value: 'least_busy', label: 'The least busy model' },
+  { value: 'least_latency', label: 'The least latent model' },
+  { value: 'least_cost', label: 'The cheapest model' },
+];
+
 export type TriggerClass = (typeof TRIGGERS)[number]['value'];
 
 export interface RuleDraft {
@@ -897,9 +907,11 @@ function draftSentence(d: RuleDraft): string {
           ? 'cheapest'
           : d.tier.strategy === 'least_latency'
             ? 'fastest'
-            : d.tier.strategy === 'fallback'
-              ? 'first available'
-              : 'next'
+            : d.tier.strategy === 'least_busy'
+              ? 'least busy'
+              : d.tier.strategy === 'fallback'
+                ? 'primary model first, then fall back by tier weight'
+                : 'a weighted split by tier weight'
       } model of the ${d.tier.tier || '…'} tier${narrow ? ` (${narrow})` : ''}.`;
     }
     case 'route': {

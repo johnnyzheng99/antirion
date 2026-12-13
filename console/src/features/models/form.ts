@@ -19,6 +19,7 @@ export interface AddModelValues {
   addQuantity: 'one' | 'many';
   upstreamModels: string[];
   tier: string;
+  tierWeight: string;
   lifecycle: 'ga' | 'preview' | 'restricted';
   labels: string;
   description: string;
@@ -38,6 +39,7 @@ export const EMPTY_ADD_MODEL: AddModelValues = {
   addQuantity: 'one',
   upstreamModels: [],
   tier: 'balanced',
+  tierWeight: '',
   lifecycle: 'ga',
   labels: '',
   description: '',
@@ -77,6 +79,20 @@ const teamList = z
     'Enter team names separated by commas, e.g. support, search',
   );
 
+const tierWeight = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || /^\d+$/.test(v), 'Enter a whole number from 0 upward')
+  .refine((v) => v === '' || Number(v) <= 1_000_000, 'Use a smaller weight');
+
+function putTierWeight(target: ModelSpec, value: string, unchangedFrom: string): void {
+  const n = value.trim() === '' ? 1 : Number(value.trim());
+  const prev = unchangedFrom.trim() === '' ? 1 : Number(unchangedFrom.trim());
+  if (n === prev) return;
+  if (n === 1) Reflect.deleteProperty(target, 'tier_weight');
+  else target.tier_weight = n;
+}
+
 export const addModelSchema = z
   .object({
     name: modelName,
@@ -89,6 +105,7 @@ export const addModelSchema = z
     addQuantity: z.enum(['one', 'many']),
     upstreamModels: z.array(z.string()),
     tier: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Select a tier'),
+    tierWeight,
     lifecycle: z.enum(['ga', 'preview', 'restricted']),
     labels: labelList,
     description: z.string().max(1024, 'Use at most 1,024 characters'),
@@ -179,7 +196,7 @@ export function modelNameFor(provider: string, upstream: string): string {
 export function toModelSpec(v: AddModelValues): ModelSpec {
   const labels = splitList(v.labels);
   const teams = splitList(v.accessTeams);
-  return {
+  const spec: ModelSpec = {
     ...(v.displayName.trim() ? { display_name: v.displayName.trim() } : {}),
     ...(v.description.trim() ? { description: v.description.trim() } : {}),
     tier: v.tier,
@@ -187,11 +204,14 @@ export function toModelSpec(v: AddModelValues): ModelSpec {
     ...(labels.length > 0 ? { labels } : {}),
     ...(v.lifecycle !== 'ga' && teams.length > 0 ? { access: { teams } } : {}),
   };
+  putTierWeight(spec, v.tierWeight, '');
+  return spec;
 }
 
 export interface EditModelValues {
   displayName: string;
   tier: string;
+  tierWeight: string;
   description: string;
   labels: string;
   lifecycle: 'ga' | 'preview' | 'restricted' | 'deprecated';
@@ -219,6 +239,7 @@ export const editModelSchema = z
   .object({
     displayName: z.string().trim().max(200, 'Use at most 200 characters'),
     tier: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Select a tier'),
+    tierWeight,
     description: z.string().max(1024, 'Use at most 1,024 characters'),
     labels: labelList,
     lifecycle: z.enum(['ga', 'preview', 'restricted', 'deprecated']),
@@ -272,6 +293,7 @@ export function fromModelSpec(spec: ModelSpec): EditModelValues {
   return {
     displayName: spec.display_name ?? '',
     tier: spec.tier ?? 'balanced',
+    tierWeight: spec.tier_weight != null && spec.tier_weight !== 1 ? String(spec.tier_weight) : '',
     description: spec.description ?? '',
     labels: (spec.labels ?? []).join(', '),
     lifecycle: spec.lifecycle?.state ?? 'ga',
@@ -335,6 +357,7 @@ function applyCatalogEdit(spec: ModelSpec, v: EditModelValues): ModelSpec {
 
 /** Applies the edit form over the Model's spec, keeping its tree, aliases and policies. */
 export function applyModelEdit(spec: ModelSpec, v: EditModelValues): ModelSpec {
+  const init = fromModelSpec(spec);
   const labels = splitList(v.labels);
   const teams = splitList(v.accessTeams);
   const lifecycle: NonNullable<ModelSpec['lifecycle']> = { state: v.lifecycle };
@@ -357,7 +380,7 @@ export function applyModelEdit(spec: ModelSpec, v: EditModelValues): ModelSpec {
       : v.hadTarget
         ? { target: spec.target }
         : { target: v.deployment };
-  return {
+  const out: ModelSpec = {
     ...rest,
     ...tree,
     tier: v.tier,
@@ -367,4 +390,6 @@ export function applyModelEdit(spec: ModelSpec, v: EditModelValues): ModelSpec {
     ...(labels.length > 0 ? { labels } : {}),
     ...(teams.length > 0 || spec.access ? { access: { ...(spec.access ?? {}), teams } } : {}),
   };
+  putTierWeight(out, v.tierWeight, init.tierWeight);
+  return out;
 }
