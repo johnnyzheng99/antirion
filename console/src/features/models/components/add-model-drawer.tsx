@@ -19,7 +19,7 @@ import { notify } from '@/stores/ui';
 
 import { AddProviderDrawer } from '@/features/providers/components/add-provider-drawer';
 import type { ProviderModel } from '@/features/providers/api';
-import { contextText, useProviderModels } from '@/features/providers/models';
+import { contextText, orderModels, useProviderModels } from '@/features/providers/models';
 import { formatMoney, type TokenUnit } from '@/lib/format';
 
 import { addManyModels, dedupeUpstreams, planAddManyRows } from '../add-many';
@@ -202,10 +202,27 @@ export function AddModelDrawer({
   }, [open, values.provider, upstreamId, listedModel, resolved, resolveModel]);
   const known = listedModel ?? resolved ?? null;
   const tokenPriceUnit = useTokenPrice().unit;
-  const modelOptions = useMemo(
-    () => (modelsEntry?.list?.items ?? []).map((m) => modelOption(m, tokenPriceUnit)),
-    [modelsEntry?.list?.items, tokenPriceUnit],
-  );
+  const modelOptions = useMemo(() => {
+    const byId = new Map<string, ProviderModel>();
+    for (const m of modelsEntry?.list?.items ?? []) byId.set(m.id, m);
+    for (const d of deployments) {
+      if (d.spec.provider !== values.provider) continue;
+      const id = d.spec.model?.trim();
+      if (!id || byId.has(id)) continue;
+      byId.set(id, {
+        id,
+        name: null,
+        listed_by_provider: true,
+        context_window: null,
+        max_output_tokens: null,
+        modalities: null,
+        price: null,
+        price_source: null,
+        release_date: null,
+      });
+    }
+    return orderModels([...byId.values()]).map((m) => modelOption(m, tokenPriceUnit));
+  }, [modelsEntry?.list?.items, tokenPriceUnit, deployments, values.provider]);
 
   // Prices from the catalog fill the fields the person hasn't typed in, and follow the model.
   const catalog: CatalogPrice | null =
@@ -559,9 +576,14 @@ export function AddModelDrawer({
                       }
                       hint={
                         <>
-                          {modelsEntry?.list?.error ? (
+                          {modelsEntry?.list?.error && modelOptions.length === 0 ? (
                             <span className="block">
                               The provider didn’t list its models, so this list comes from the catalog.
+                            </span>
+                          ) : modelsEntry?.list?.error ? (
+                            <span className="block">
+                              The provider didn’t list its models; showing models from a connection test or existing
+                              deployments.
                             </span>
                           ) : null}
                           {reuse

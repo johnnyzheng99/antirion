@@ -92,6 +92,40 @@ describe('Add model › provider’s model ID', () => {
     expect(screen.getByRole('dialog', { name: 'Add model' })).toBeInTheDocument();
   });
 
+  it('keeps models from a connection test when the gateway catalog fallback is empty', async () => {
+    const drawer = setup();
+    useProviderModels.getState().remember(
+      'openai',
+      [
+        {
+          id: 'local-qwen',
+          name: 'Qwen',
+          listed_by_provider: true,
+          context_window: 32_000,
+          max_output_tokens: null,
+          modalities: null,
+          price: null,
+          price_source: null,
+          release_date: null,
+        },
+      ],
+      '2026-01-01T00:00:00Z',
+    );
+    server.use(
+      http.get('*/admin/v1/providers/openai/models', () =>
+        HttpResponse.json({
+          items: [],
+          source: 'catalog',
+          fetched_at: null,
+          error: 'connection refused',
+        }),
+      ),
+    );
+    await chooseProvider(drawer);
+    await userEvent.click(idField(drawer));
+    expect(await screen.findByRole('option', { name: /local-qwen/ })).toBeInTheDocument();
+  });
+
   it('says when the list comes from the catalog, and refreshes it', async () => {
     const reads: string[] = [];
     server.use(

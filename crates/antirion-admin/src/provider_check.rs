@@ -794,6 +794,25 @@ pub(crate) async fn test_unsaved(call: &Call) -> Result<Response, AdminError> {
     Ok(call.json(StatusCode::OK, &result_json(&p, &t)))
 }
 
+fn append_deployment_models(
+    p: &ProviderRt,
+    provider: &str,
+    deployments: &std::collections::HashMap<String, Arc<DeploymentRt>>,
+    items: &mut Vec<Value>,
+) {
+    let mut seen: std::collections::HashSet<String> = items
+        .iter()
+        .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_owned))
+        .collect();
+    for d in deployments.values() {
+        if d.provider.name != provider || seen.contains(&d.model) {
+            continue;
+        }
+        items.push(model_json(p, &d.model, None));
+        seen.insert(d.model.clone());
+    }
+}
+
 /// `GET /providers/{name}/models`.
 pub(crate) async fn models(call: &Call, name: &str) -> Result<Response, AdminError> {
     if call.method != Method::GET {
@@ -856,6 +875,7 @@ pub(crate) async fn models(call: &Call, name: &str) -> Result<Response, AdminErr
             None,
         ),
     };
+    append_deployment_models(p, name, &call.snap.providers.deployments, &mut items);
     if let Some(id) = call.param("id") {
         items.retain(|m| m.get("id").and_then(Value::as_str) == Some(id));
         if items.is_empty()

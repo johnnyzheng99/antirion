@@ -33,6 +33,16 @@ export function orderModels(items: ProviderModel[]): ProviderModel[] {
   );
 }
 
+/** Keeps provider-listed ids from a previous read (e.g. a test) when a later gateway read only has catalog fallback. */
+export function mergeProviderModels(prev: ProviderModel[], next: ProviderModel[]): ProviderModel[] {
+  const map = new Map<string, ProviderModel>();
+  for (const m of prev) {
+    if (m.listed_by_provider) map.set(m.id, m);
+  }
+  for (const m of next) map.set(m.id, m);
+  return orderModels([...map.values()]);
+}
+
 /**
  * The models each provider offers, kept for the session: the Add model form lists them and
  * prefills prices from them. A test before saving a provider seeds its list.
@@ -46,11 +56,13 @@ export const useProviderModels = create<ProviderModelsState>()((set, get) => ({
     set((s) => ({ byProvider: { ...s.byProvider, [provider]: { ...entry, loading: true, error: null } } }));
     try {
       const list = await providersApi.models(provider, options.refresh ? { refresh: true } : {});
+      const prevItems = get().byProvider[provider]?.list?.items ?? [];
+      const items = mergeProviderModels(prevItems, list.items);
       set((s) => ({
         byProvider: {
           ...s.byProvider,
           [provider]: {
-            list: { ...list, items: orderModels(list.items) },
+            list: { ...list, items },
             loading: false,
             loaded: true,
             error: null,
@@ -58,10 +70,11 @@ export const useProviderModels = create<ProviderModelsState>()((set, get) => ({
         },
       }));
     } catch (error) {
+      const prev = get().byProvider[provider] ?? EMPTY;
       set((s) => ({
         byProvider: {
           ...s.byProvider,
-          [provider]: { ...(s.byProvider[provider] ?? EMPTY), loading: false, loaded: true, error },
+          [provider]: { ...prev, loading: false, loaded: true, error },
         },
       }));
     }
@@ -74,7 +87,7 @@ export const useProviderModels = create<ProviderModelsState>()((set, get) => ({
         [provider]: {
           list: { items: orderModels(models), source: 'provider', fetched_at: at, error: null },
           loading: false,
-          loaded: false,
+          loaded: true,
           error: null,
         },
       },
