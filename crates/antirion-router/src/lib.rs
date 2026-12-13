@@ -20,6 +20,7 @@ pub mod classifier;
 pub mod content;
 pub mod lru;
 pub mod model;
+pub mod model_filter;
 pub mod params;
 pub mod pickers;
 pub mod plan;

@@ -39,8 +39,10 @@ import { addModel, useCatalog, useModels } from '../store';
 import { BUILTIN_TIERS, rate, tierLabel } from '../types';
 
 const TIER_HINTS: Record<string, string> = {
-  frontier: 'The most capable models',
+  frontier: 'Highest capability',
+  advanced: 'Strong models below frontier',
   balanced: 'Quality at a moderate price',
+  basic: 'Capable and economical',
   fast: 'Low latency and cost',
   specialized: 'Embeddings, rerank and other tasks',
 };

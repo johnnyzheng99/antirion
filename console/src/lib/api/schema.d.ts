@@ -5751,15 +5751,7 @@ export interface components {
         };
         PlaygroundSend: {
             project: string;
-            endpoint:
-              | "chat_completions"
-              | "responses"
-              | "messages"
-              | "embeddings"
-              | "speech"
-              | "transcriptions"
-              | "rerank"
-              | "decisions";
+            endpoint: "chat_completions" | "responses" | "messages" | "embeddings" | "speech" | "transcriptions" | "rerank" | "decisions";
             body: Record<string, unknown>;
             stream?: boolean;
         };
@@ -7094,6 +7086,12 @@ export interface components {
             upstream_body?: components["schemas"]["UpstreamBody"];
             tags?: components["schemas"]["Tag"][];
         };
+        ModelFilter: {
+            placement?: "cloud" | "local";
+            pace?: "ultra" | "fast" | "standard";
+            labels?: string[];
+            operations?: ("generate" | "embed" | "image_generate" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
+        };
         Node_route: {
             type?: "deployment" | "provider_model" | "route" | "fallback" | "weighted" | "least_latency" | "least_busy" | "least_cost" | "conditional" | "classifier" | "cost_quality" | "pool" | "tier" | "block";
             id?: components["schemas"]["NodeId"];
@@ -7102,6 +7100,7 @@ export interface components {
             mirror?: components["schemas"]["Mirror"];
             weight?: components["schemas"]["Weight"];
             route: components["schemas"]["$defs-Name"];
+            model_filter?: components["schemas"]["ModelFilter"];
         };
         WeightedChild: unknown;
         Node_fallback: {
@@ -7328,6 +7327,7 @@ export interface components {
             tier: components["schemas"]["$defs-Tier"];
             strategy?: "least_cost" | "least_latency" | "weighted" | "fallback";
             include_preview?: boolean;
+            model_filter?: components["schemas"]["ModelFilter"];
         };
         Node_block: {
             type?: "deployment" | "provider_model" | "route" | "fallback" | "weighted" | "least_latency" | "least_busy" | "least_cost" | "conditional" | "classifier" | "cost_quality" | "pool" | "tier" | "block";
@@ -9723,6 +9723,7 @@ export interface components {
                     mirror?: components["schemas"]["Mirror"];
                     weight?: components["schemas"]["Weight"];
                     route: components["schemas"]["$defs-Name"];
+                    model_filter?: components["schemas"]["ModelFilter"];
                 };
                 Node_fallback: {
                     type?: "deployment" | "provider_model" | "route" | "fallback" | "weighted" | "least_latency" | "least_busy" | "least_cost" | "conditional" | "classifier" | "cost_quality" | "pool" | "tier" | "block";
@@ -9941,6 +9942,7 @@ export interface components {
                             params?: components["schemas"]["NodeParams"];
                             description?: string;
                             owner?: components["schemas"]["TenantName"];
+                            show_in_model_list?: boolean;
                         };
                     };
                     description?: string;
@@ -11717,6 +11719,12 @@ export interface components {
                         description?: string;
                     }[];
                 };
+                ModelFilter: {
+                    placement?: "cloud" | "local";
+                    pace?: "ultra" | "fast" | "standard";
+                    labels?: string[];
+                    operations?: ("generate" | "embed" | "image_generate" | "transcribe" | "speech" | "moderate" | "rerank" | "count_tokens" | "files" | "batches" | "realtime" | "systemone" | "decide" | "audio_task" | "custom")[];
+                };
                 Node_tier: {
                     type?: "deployment" | "provider_model" | "route" | "fallback" | "weighted" | "least_latency" | "least_busy" | "least_cost" | "conditional" | "classifier" | "cost_quality" | "pool" | "tier" | "block";
                     id?: components["schemas"]["NodeId"];
@@ -11727,6 +11735,7 @@ export interface components {
                     tier: components["schemas"]["$defs-Tier"];
                     strategy?: "least_cost" | "least_latency" | "weighted" | "fallback";
                     include_preview?: boolean;
+                    model_filter?: components["schemas"]["ModelFilter"];
                 };
                 Node_block: {
                     type?: "deployment" | "provider_model" | "route" | "fallback" | "weighted" | "least_latency" | "least_busy" | "least_cost" | "conditional" | "classifier" | "cost_quality" | "pool" | "tier" | "block";
@@ -12506,6 +12515,7 @@ export type SchemaUpstreamBody = components['schemas']['UpstreamBody'];
 export type SchemaTag = components['schemas']['Tag'];
 export type SchemaNodeDeployment = components['schemas']['Node_deployment'];
 export type SchemaNodeProviderModel = components['schemas']['Node_provider_model'];
+export type SchemaModelFilter = components['schemas']['ModelFilter'];
 export type SchemaNodeRoute = components['schemas']['Node_route'];
 export type SchemaWeightedChild = components['schemas']['WeightedChild'];
 export type SchemaNodeFallback = components['schemas']['Node_fallback'];

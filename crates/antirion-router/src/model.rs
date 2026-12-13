@@ -36,7 +36,14 @@ pub struct ModelRt {
 }
 
 /// The tiers every gateway has without declaring them.
-pub const BUILTIN_TIERS: [&str; 4] = ["frontier", "balanced", "fast", "specialized"];
+pub const BUILTIN_TIERS: [&str; 6] = [
+    "frontier",
+    "advanced",
+    "balanced",
+    "basic",
+    "fast",
+    "specialized",
+];
 
 /// A Model's lifecycle state.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]

@@ -405,6 +405,35 @@ fn tier_members_follow_the_document() {
 }
 
 #[test]
+fn tier_model_filter_by_labels_and_operations() {
+    let doc = json!({
+        "deployments": {
+            "a": {"capabilities": {"operations": ["generate"]}},
+            "b": {"capabilities": {"operations": ["embed"]}},
+            "c": {"capabilities": {"operations": ["generate"]}}
+        },
+        "models": {
+            "hub": {"target": {
+                "type": "tier",
+                "tier": "fast",
+                "strategy": "fallback",
+                "model_filter": {"placement": "local", "operations": ["generate"]}
+            }},
+            "cloud_gen": {"tier": "fast", "target": "a", "labels": []},
+            "local_gen": {"tier": "fast", "target": "c", "labels": ["local"]},
+            "local_embed": {"tier": "fast", "target": "b", "labels": ["local"]}
+        }
+    });
+    let snap = crate::compile(&doc).expect("compiles");
+    let r = &snap.model_routes["hub"].tree;
+    let deps: Vec<String> = walk_steps(r, 0, vec![])
+        .into_iter()
+        .map(|s| s.deployment)
+        .collect();
+    assert_eq!(deps, ["c"], "only the local model that supports generate");
+}
+
+#[test]
 fn sample_points_are_stable_and_uniform() {
     use crate::predicate::sample_point;
     assert_eq!(sample_point(7, "req-1"), sample_point(7, "req-1"));

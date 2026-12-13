@@ -13,6 +13,7 @@ import {
   type Target,
   targetsOf,
 } from './types';
+import { blankModelFilter, modelFilterFrom, type ModelFilterDraft } from './model-filter';
 
 export type GroupStrategy = Exclude<Strategy, 'composite'>;
 type StickyKind = '' | 'session' | 'end_user' | 'key' | 'header' | 'metadata';
@@ -55,6 +56,7 @@ export interface RuleGroupDraft {
   sticky: { kind: StickyKind; name: string };
   providerModel: { provider: string; upstreamModel: string };
   routeRef: string;
+  modelFilter: ModelFilterDraft;
   original?: Json;
 }
 
@@ -100,6 +102,7 @@ export function blankGroup(strategy: GroupStrategy = 'weighted'): RuleGroupDraft
     sticky: { kind: '', name: '' },
     providerModel: { provider: '', upstreamModel: '' },
     routeRef: '',
+    modelFilter: blankModelFilter(),
   };
 }
 
@@ -205,6 +208,8 @@ export function groupFromNode(node: Json): RuleGroupDraft | null {
       upstreamModel: typeof target.upstream_model === 'string' ? target.upstream_model : '',
     },
     routeRef: typeof target.route === 'string' ? target.route : '',
+    modelFilter:
+      strategy === 'tier' || strategy === 'route' ? modelFilterFrom(target) : blank.modelFilter,
     original: node,
   };
 }

@@ -19,6 +19,7 @@ import {
   groupsFromTarget,
   isMultiGroupTarget,
 } from './groups';
+import { describeModelFilter, modelFilterTo, type ModelFilterDraft } from './model-filter';
 import {
   canaryOf,
   type Condition,
@@ -103,6 +104,7 @@ export interface RuleDraft {
   providerModel: { provider: string; upstreamModel: string };
   /** Another shared route this one hands the request to. */
   routeRef: string;
+  modelFilter: ModelFilterDraft;
   /**
    * Request parameters the target sets (a JSON object, as text) and removes (dot paths), applied
    * to every request it serves.
@@ -174,6 +176,7 @@ export function blankDraft(): RuleDraft {
     sticky: { kind: '', name: '' },
     providerModel: { provider: '', upstreamModel: '' },
     routeRef: '',
+    modelFilter: { placement: '', pace: '', operations: [] },
     params: { set: '', remove: [] },
     limits: { attempt: '', deadline: '', maxAttempts: '' },
     triggers: { ...DEFAULT_TRIGGERS },
@@ -342,6 +345,7 @@ export function mergeGroupToDraft(draft: RuleDraft, group: RuleGroupDraft): Rule
     sticky: group.sticky,
     providerModel: group.providerModel,
     routeRef: group.routeRef,
+    modelFilter: { ...group.modelFilter, operations: [...group.modelFilter.operations] },
     original: group.original ?? draft.original,
   };
 }
@@ -362,6 +366,7 @@ function groupFieldsFromDraft(draft: RuleDraft, seed: RuleGroupDraft): RuleGroup
     sticky: { ...draft.sticky },
     providerModel: { ...draft.providerModel },
     routeRef: draft.routeRef,
+    modelFilter: { ...draft.modelFilter, operations: [...draft.modelFilter.operations] },
   };
 }
 
@@ -400,6 +405,7 @@ export function draftFrom(rule: Rule | null): RuleDraft {
     sticky: primary.sticky,
     providerModel: primary.providerModel,
     routeRef: primary.routeRef,
+    modelFilter: { ...primary.modelFilter, operations: [...primary.modelFilter.operations] },
     params: paramsOf(node),
     limits: limitsOf(node),
     hedging: hedgingFrom(resilienceOf(node).hedging),
@@ -687,14 +693,17 @@ function buildStrategyTarget(draft: RuleDraft): Json {
         },
       };
     }
-    case 'tier':
+    case 'tier': {
+      const mf = modelFilterTo(draft.modelFilter);
       return {
         ...extra,
         type: 'tier',
         tier: draft.tier.tier,
         ...(draft.tier.strategy !== 'least_cost' ? { strategy: draft.tier.strategy } : {}),
         ...(draft.tier.includePreview ? { include_preview: true } : {}),
+        ...(mf ? { model_filter: mf } : {}),
       };
+    }
     case 'pool': {
       const o = isRecord(draft.original) && strategyOf(draft.original) === 'pool' ? draft.original : {};
       const scheduler: Record<string, Json> = { ...(isRecord(o.scheduler) ? o.scheduler : {}) };
@@ -750,7 +759,13 @@ function buildStrategyTarget(draft: RuleDraft): Json {
       };
     case 'route': {
       const typed = !(isRecord(draft.original) && draft.original.type === undefined);
-      return { ...extra, ...(typed ? { type: 'route' } : {}), route: draft.routeRef.trim() };
+      const mf = modelFilterTo(draft.modelFilter);
+      return {
+        ...extra,
+        ...(typed ? { type: 'route' } : {}),
+        route: draft.routeRef.trim(),
+        ...(mf ? { model_filter: mf } : {}),
+      };
     }
     case 'block':
       return {
@@ -875,7 +890,8 @@ function draftSentence(d: RuleDraft): string {
       return `${when}, answer from ${names[0] ?? '…'} and copy ${d.shadow.percent || '…'}% of requests to ${
         d.shadow.target || '…'
       } to compare.`;
-    case 'tier':
+    case 'tier': {
+      const narrow = describeModelFilter(d.modelFilter);
       return `${when}, send the request to the ${
         d.tier.strategy === 'least_cost'
           ? 'cheapest'
@@ -884,7 +900,12 @@ function draftSentence(d: RuleDraft): string {
             : d.tier.strategy === 'fallback'
               ? 'first available'
               : 'next'
-      } model of the ${d.tier.tier || '…'} tier.`;
+      } model of the ${d.tier.tier || '…'} tier${narrow ? ` (${narrow})` : ''}.`;
+    }
+    case 'route': {
+      const narrow = describeModelFilter(d.modelFilter);
+      return `${when}, hand the request to route ${d.routeRef || '…'}${narrow ? ` (${narrow})` : ''}.`;
+    }
     case 'pool':
       return `${when}, send the request to the replica of ${list(' / ')} ${
         d.pool.picker === 'external'
@@ -903,8 +924,6 @@ function draftSentence(d: RuleDraft): string {
       return `${when}, send the request to ${d.providerModel.upstreamModel.trim() || '…'} at ${
         d.providerModel.provider.trim() || '…'
       }.`;
-    case 'route':
-      return `${when}, hand the request to route ${d.routeRef.trim() || '…'}.`;
     case 'block':
       return `${when}, block the request.`;
   }

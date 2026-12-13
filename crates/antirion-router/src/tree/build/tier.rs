@@ -9,6 +9,7 @@ use antirion_core::UtcMicros;
 use serde_json::Value;
 
 use super::{Builder, error};
+use crate::model_filter::{model_matches_filter, parse_model_filter};
 use crate::tree::{Algorithm, NodeKind, TierSpec};
 
 /// Whether a Model's own tree is a tier node: its inline target, or the root of its named route.
@@ -49,6 +50,11 @@ impl Builder<'_, '_> {
             .get("include_preview")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let mut filter = parse_model_filter(obj.get("model_filter"));
+        for ancestor in &self.route_model_filters {
+            filter = ancestor.clone().intersect(filter);
+        }
+        let filter_active = filter.is_active();
         let (strategy, selects) = match obj.get("strategy").and_then(Value::as_str) {
             Some("least_latency") => (
                 "least_latency",
@@ -74,7 +80,7 @@ impl Builder<'_, '_> {
             .and_then(Value::as_object)
             .into_iter()
             .flatten()
-            .filter(|(_, m)| {
+            .filter(|(name, m)| {
                 let state = m.pointer("/lifecycle/state").and_then(Value::as_str);
                 m.get("tier").and_then(Value::as_str) == Some(tier.as_str())
                     && m.get("enabled").and_then(Value::as_bool) != Some(false)
@@ -84,6 +90,13 @@ impl Builder<'_, '_> {
                         .is_some_and(|r| crate::route_off(doc, r))
                     && (include_preview || state != Some("preview"))
                     && !targets_a_tier(doc, m)
+                    && (!filter_active
+                        || self
+                            .cx
+                            .trees
+                            .get(m.get("route").and_then(Value::as_str).unwrap_or(name.as_str()))
+                            .map(|(t, _)| *t)
+                            .is_some_and(|tree| model_matches_filter(doc, m, tree, &filter)))
             })
             .collect();
         members.sort_unstable_by(|a, b| a.0.cmp(b.0));

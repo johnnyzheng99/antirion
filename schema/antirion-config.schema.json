@@ -4128,6 +4128,9 @@
         },
         "route": {
           "$ref": "#/$defs/Name"
+        },
+        "model_filter": {
+          "$ref": "#/$defs/ModelFilter"
         }
       },
       "required": [
@@ -6161,7 +6164,7 @@
           "description": "Custom tiers. Built-in tiers need no declaration.",
           "propertyNames": {
             "type": "string",
-            "description": "A built-in tier (frontier, balanced, fast, specialized) or one declared in routing.tiers.",
+            "description": "A built-in tier (frontier, advanced, balanced, basic, fast, specialized) or one declared in routing.tiers.",
             "pattern": "^[a-z][a-z0-9_-]{0,31}$"
           },
           "additionalProperties": {
@@ -16337,7 +16340,7 @@
     },
     "Tier": {
       "type": "string",
-      "description": "A built-in tier (frontier, balanced, fast, specialized) or one declared in routing.tiers.",
+      "description": "A built-in tier (frontier, advanced, balanced, basic, fast, specialized) or one declared in routing.tiers.",
       "pattern": "^[a-z][a-z0-9_-]{0,31}$"
     },
     "IpSetRef": {
@@ -16666,6 +16669,62 @@
       },
       "additionalProperties": false
     },
+    "ModelFilter": {
+      "type": "object",
+      "description": "Narrows which Models of a tier (or which tier members are seen through a `route` node) match: placement and pace use the Model's `labels`; `operations` uses effective deployment capabilities.",
+      "properties": {
+        "placement": {
+          "enum": [
+            "cloud",
+            "local"
+          ],
+          "description": "`cloud`: Models without the `local` label. `local`: Models with the `local` label."
+        },
+        "pace": {
+          "enum": [
+            "ultra",
+            "fast",
+            "standard"
+          ],
+          "description": "Matches Model pace labels: `ultra` (or legacy `fastest`), `fast` (or legacy `faster`), or `standard` when neither ultra nor fast pace labels are set."
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,63}$"
+          },
+          "uniqueItems": true,
+          "maxItems": 32,
+          "description": "Every label must be present on the Model (`labels`)."
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "generate",
+              "embed",
+              "image_generate",
+              "transcribe",
+              "speech",
+              "moderate",
+              "rerank",
+              "count_tokens",
+              "files",
+              "batches",
+              "realtime",
+              "systemone",
+              "decide",
+              "audio_task",
+              "custom"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "Every operation class must be supported by at least one deployment leaf of the Model's route tree."
+        }
+      },
+      "additionalProperties": false
+    },
     "Node_tier": {
       "type": "object",
       "description": "A `tier` node.",
@@ -16721,6 +16780,9 @@
         "include_preview": {
           "type": "boolean",
           "default": false
+        },
+        "model_filter": {
+          "$ref": "#/$defs/ModelFilter"
         }
       },
       "required": [

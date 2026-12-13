@@ -76,6 +76,8 @@ struct Builder<'c, 'a> {
     cx: &'c mut Ctx<'a>,
     nodes: Vec<Node>,
     stack: Vec<String>,
+    /// `model_filter` values on route nodes from the root down; tier members must match every one.
+    route_model_filters: Vec<crate::model_filter::ModelFilter>,
 }
 
 impl Builder<'_, '_> {
@@ -258,6 +260,11 @@ impl Builder<'_, '_> {
                     self.finish(index);
                     return index;
                 }
+                let route_filter = crate::model_filter::parse_model_filter(obj.get("model_filter"));
+                let pushed = route_filter.is_active();
+                if pushed {
+                    self.route_model_filters.push(route_filter);
+                }
                 self.stack.push(name.clone());
                 let root_id = tree.get("id").and_then(Value::as_str).map(str::to_owned);
                 let child = self.node(
@@ -270,6 +277,9 @@ impl Builder<'_, '_> {
                     false,
                 );
                 self.stack.pop();
+                if pushed {
+                    self.route_model_filters.pop();
+                }
                 if let Some(n) = self.nodes.get_mut(index) {
                     n.children = vec![child];
                     n.kind = NodeKind::Route { name, enabled: true };
@@ -520,6 +530,7 @@ impl Builder<'_, '_> {
             cx: &mut *self.cx,
             nodes: Vec::new(),
             stack: self.stack.clone(),
+            route_model_filters: self.route_model_filters.clone(),
         };
         b.node(target, &at.key("target"), None, None, &root, depth + 1, false);
         let nodes = b.nodes;
@@ -615,6 +626,7 @@ pub(crate) fn compile_route(name: &str, tree: &Value, at: &DocPath, cx: &mut Ctx
         cx,
         nodes: Vec::new(),
         stack: vec![name.to_owned()],
+        route_model_filters: Vec::new(),
     };
     b.node(tree, at, None, root_id, name, 1, false);
     CompiledRoute {

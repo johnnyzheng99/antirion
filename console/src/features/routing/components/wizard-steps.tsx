@@ -24,6 +24,8 @@ import {
 import { blankGroup, type GroupStrategy, type RuleGroupDraft } from '../groups';
 import { type Condition, FIELDS, GUARD_FIELDS, OPERATORS, STRATEGIES, type Target, TRIGGERS } from '../types';
 import { tierLabel } from '@/features/models/types';
+
+import { ModelNarrowingFields } from './model-narrowing-fields';
 import { ListInput } from '@/features/mcp/components/parts';
 
 import { useRouting } from '../store';
@@ -379,6 +381,7 @@ const GROUP_FIELDS = new Set<keyof RuleGroupDraft>([
   'sticky',
   'providerModel',
   'routeRef',
+  'modelFilter',
   'original',
 ]);
 
@@ -621,7 +624,16 @@ export function StrategyTargetFields({
       </div>
     );
 
-  if (s === 'route') return <RouteRefField draft={draft} set={set} errors={errors} />;
+  if (s === 'route')
+    return (
+      <div className="flex flex-col gap-4">
+        <RouteRefField draft={draft} set={set} errors={errors} />
+        <ModelNarrowingFields
+          value={draft.modelFilter}
+          set={(key, value) => set('modelFilter', { ...draft.modelFilter, [key]: value })}
+        />
+      </div>
+    );
 
   if (s === 'cost_quality')
     return <CostQualityFields draft={draft} set={set} errors={errors} deployments={deployments} />;
@@ -656,6 +668,10 @@ export function StrategyTargetFields({
           label="Include preview models"
           checked={draft.tier.includePreview}
           onChange={(v) => set('tier', { ...draft.tier, includePreview: v })}
+        />
+        <ModelNarrowingFields
+          value={draft.modelFilter}
+          set={(key, value) => set('modelFilter', { ...draft.modelFilter, [key]: value })}
         />
         {showTriggers ? <Triggers draft={draft} set={set} /> : null}
       </div>

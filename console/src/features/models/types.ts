@@ -5,7 +5,7 @@ import { effectiveOperations, type OperationClass } from './operations';
 
 export type Lifecycle = 'preview' | 'ga' | 'restricted' | 'deprecated';
 export const LIFECYCLES: Lifecycle[] = ['ga', 'preview', 'restricted', 'deprecated'];
-export const BUILTIN_TIERS = ['frontier', 'balanced', 'fast', 'specialized'] as const;
+export const BUILTIN_TIERS = ['frontier', 'advanced', 'balanced', 'basic', 'fast', 'specialized'] as const;
 
 export type Modality = 'chat' | 'embeddings' | 'rerank' | 'image' | 'audio' | 'other';
 
