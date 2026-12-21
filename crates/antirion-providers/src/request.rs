@@ -176,6 +176,30 @@ type Query = Vec<(&'static str, String)>;
 const VERTEX_ANTHROPIC_VERSION: &str = "vertex-2023-10-16";
 const BEDROCK_ANTHROPIC_VERSION: &str = "bedrock-2023-05-31";
 
+/// Strips a trailing `/v1` from an OpenAI-style provider base URL.
+fn strip_trailing_v1_base(base: &str) -> String {
+    let (root, query) = base.split_once('?').unwrap_or((base, ""));
+    let trimmed = root.trim_end_matches('/');
+    let root = trimmed
+        .strip_suffix("/v1")
+        .map(|s| s.trim_end_matches('/'))
+        .unwrap_or(trimmed);
+    if query.is_empty() {
+        root.to_owned()
+    } else {
+        format!("{root}?{query}")
+    }
+}
+
+/// Infinity-style rerankers listen on `/rerank`, not `/v1/rerank`, while embed/chat use `/v1/...`.
+fn openai_compatible_rerank_url(base: String, path: &str) -> (String, String) {
+    match path {
+        "/rerank" => (strip_trailing_v1_base(&base), "/rerank".to_owned()),
+        "/v1/rerank" => (strip_trailing_v1_base(&base), "/rerank".to_owned()),
+        _ => (base, path.to_owned()),
+    }
+}
+
 impl DeploymentRt {
     pub(crate) fn base(&self) -> Result<String, BuildError> {
         let p = &self.provider;
@@ -555,9 +579,15 @@ impl DeploymentRt {
         if let UpstreamAuth::Unsupported(_) = p.auth {
             return Err(BuildError::Unsupported);
         }
-        let (path, query) = self.path(call.op, call.stream)?;
+        let (mut path, query) = self.path(call.op, call.stream)?;
         let query: Vec<(&str, &str)> = query.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        let url = join(&self.base_for(call.op)?, &path, &query);
+        let mut base = self.base_for(call.op)?;
+        if self.provider.kind == ProviderType::OpenAiCompatible
+            && matches!(call.op, UpstreamOp::OpenAi { class: "rerank", .. })
+        {
+            (base, path) = openai_compatible_rerank_url(base, &path);
+        }
+        let url = join(&base, &path, &query);
         let uri: Uri = url.parse().map_err(|_| BuildError::InvalidUrl)?;
         let (mut body, beta_header, dropped_betas) = self.shape(&call);
         let mut applied = Applied::default();
@@ -870,7 +900,52 @@ mod tests {
             ))
             .unwrap()
             .request;
-        assert!(r.uri.to_string().ends_with("/rerank"));
+        assert_eq!(r.uri.to_string(), "http://h/rerank");
+    }
+
+    #[test]
+    fn openai_rerank_maps_v1_rerank_path_to_root() {
+        let t = table(json!({
+            "providers": {"p": {"type": "openai_compatible", "base_url": "http://h/v1", "auth": {"api_key": "k"},
+                              "operations": {"rerank": {"path": "/v1/rerank"}}}},
+            "deployments": {"d": {"provider": "p", "model": "rerank"}}
+        }));
+        let rid = RequestId::generate();
+        let r = t.deployments["d"]
+            .build_request(call(
+                UpstreamOp::OpenAi {
+                    class: "rerank",
+                    path: "/rerank",
+                },
+                false,
+                b"{}",
+                &rid,
+            ))
+            .unwrap()
+            .request;
+        assert_eq!(r.uri.to_string(), "http://h/rerank");
+    }
+
+    #[test]
+    fn openai_rerank_keeps_v1_rerank_when_base_has_no_v1_suffix() {
+        let t = table(json!({
+            "providers": {"p": {"type": "openai_compatible", "base_url": "http://h", "auth": {"api_key": "k"}}},
+            "deployments": {"d": {"provider": "p", "model": "rerank"}}
+        }));
+        let rid = RequestId::generate();
+        let r = t.deployments["d"]
+            .build_request(call(
+                UpstreamOp::OpenAi {
+                    class: "rerank",
+                    path: "/rerank",
+                },
+                false,
+                b"{}",
+                &rid,
+            ))
+            .unwrap()
+            .request;
+        assert_eq!(r.uri.to_string(), "http://h/rerank");
     }
 
     #[test]

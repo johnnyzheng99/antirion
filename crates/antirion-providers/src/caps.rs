@@ -311,6 +311,45 @@ impl Capabilities {
             .unwrap_or(false)
     }
 
+    /// An explicit `capabilities.operations` list from deployment, provider or catalog, if any.
+    #[must_use]
+    pub fn stated_operations(&self) -> Option<Vec<String>> {
+        for layer in [&self.deployment, &self.provider, &self.catalog] {
+            if let Some(Value::Array(list)) = layer.get("operations") {
+                return Some(
+                    list.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect(),
+                );
+            }
+        }
+        None
+    }
+
+    /// Whether a provider test should call rerank (not list models / chat) for this deployment.
+    #[must_use]
+    pub fn probe_rerank(&self) -> bool {
+        if !self.operation("rerank") {
+            return false;
+        }
+        match self.stated_operations() {
+            Some(ops) => ops.iter().any(|o| o == "rerank") && !ops.iter().any(|o| o == "generate"),
+            None => !self.operation("generate"),
+        }
+    }
+
+    /// Whether a provider test should call embeddings for this deployment.
+    #[must_use]
+    pub fn probe_embed(&self) -> bool {
+        if !self.operation("embed") {
+            return false;
+        }
+        match self.stated_operations() {
+            Some(ops) => ops.iter().any(|o| o == "embed") && !ops.iter().any(|o| o == "generate"),
+            None => !self.operation("generate"),
+        }
+    }
+
     /// Whether the deployment serves an operation class.
     #[must_use]
     pub fn operation(&self, class: &str) -> bool {
@@ -375,6 +414,24 @@ mod tests {
         assert!(with_op.operation("vision"));
         let plain = Capabilities::resolve(ProviderType::OpenAi, None, None);
         assert!(!plain.operation("vision"));
+    }
+
+    #[test]
+    fn probe_rerank_follows_stated_operations() {
+        let rerank_provider = Capabilities::resolve(
+            ProviderType::OpenAiCompatible,
+            Some(&json!({"operations": ["rerank"]})),
+            None,
+        );
+        assert!(rerank_provider.probe_rerank());
+        let both = Capabilities::resolve(
+            ProviderType::OpenAiCompatible,
+            None,
+            Some(&json!({"operations": ["generate", "rerank"]})),
+        );
+        assert!(!both.probe_rerank());
+        let defaults = Capabilities::resolve(ProviderType::OpenAiCompatible, None, None);
+        assert!(!defaults.probe_rerank());
     }
 
     #[test]

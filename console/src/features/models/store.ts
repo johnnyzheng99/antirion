@@ -21,6 +21,7 @@ import { createCollectionStore } from '@/lib/collection-store';
 import { downloadCsv, downloadText } from '@/lib/csv';
 import { asApiError, emptySlot, failSlot, loadSlot, type Slot } from '@/lib/slot';
 
+import type { OperationClass } from './operations';
 import {
   type ModelCreateInput,
   type ModelUsageRow,
@@ -238,7 +239,7 @@ export async function addModel(input: {
     provider: string;
     model: string;
     price?: { input: string; output: string; cache_read?: string };
-    capabilities?: { operations?: string[] };
+    capabilities?: { operations?: OperationClass[] };
   } | null;
   existingDeployment: string | null;
   /** A shared route the Model follows instead of a deployment of its own. */

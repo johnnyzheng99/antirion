@@ -103,7 +103,7 @@ export function ResponsePanel({ run, onContinue }: { run: Run | null; onContinue
         ) : run.status === 'stopped' ? (
           <Badge tone="warn">Stopped</Badge>
         ) : answer.error ? (
-          <Badge tone="error">Stream failed</Badge>
+          <Badge tone="error">{run.input.stream ? 'Stream failed' : 'Request failed'}</Badge>
         ) : answer.finish ? (
           <span className="text-caption text-muted">Finished: {answer.finish}</span>
         ) : null}

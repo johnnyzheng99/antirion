@@ -24,6 +24,7 @@ pub mod listing;
 pub mod params;
 mod passthrough;
 pub mod pressure;
+mod rerank_upstream;
 mod request;
 mod service;
 pub mod sigv4;
@@ -43,6 +44,7 @@ pub use crate::creds::{AssumeRole, AzureSource, CredError, Credentials, GcpSourc
 pub use crate::kind::{Preset, ProviderType, TypeCatalog};
 pub use crate::params::Params;
 pub use crate::passthrough::Forward;
+pub use crate::rerank_upstream::openai_compatible_rerank_texts;
 pub use crate::request::{Authorized, ClientAnthropic, Prepared, UpstreamCall, UpstreamOp};
 pub use crate::sigv4::AwsCredentials;
 

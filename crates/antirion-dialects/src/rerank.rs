@@ -13,6 +13,8 @@ pub enum RerankApi {
     Cohere,
     /// The `/rerank` of OpenAI-compatible servers: `top_n` and `results`.
     Compatible,
+    /// Local OpenAI-compatible rerankers (Infinity, vLLM, …): `texts` and `top_n`.
+    Texts,
     /// The `/rerank` that takes `top_k` and answers `data`.
     TopK,
     /// Bedrock's agent runtime `Rerank`.
@@ -103,6 +105,16 @@ pub fn encode(api: RerankApi, r: &RerankRequest, model: &str, region: &str) -> V
             if let Some(n) = r.top_n {
                 let k = if api == RerankApi::TopK { "top_k" } else { "top_n" };
                 o.insert(k.into(), Value::from(n));
+            }
+            Value::Object(o)
+        }
+        RerankApi::Texts => {
+            let mut o = Map::new();
+            o.insert("model".into(), Value::from(model));
+            o.insert("query".into(), Value::from(r.query.as_str()));
+            o.insert("texts".into(), Value::from(texts));
+            if let Some(n) = r.top_n {
+                o.insert("top_n".into(), Value::from(n));
             }
             Value::Object(o)
         }
@@ -240,6 +252,60 @@ pub fn decode_answer(api: RerankApi, v: &Value, documents: usize) -> Option<Rank
             });
         }
         RerankApi::Bedrock => (v.get("results")?.as_array()?, "relevanceScore"),
+        RerankApi::Texts => {
+            if let Some(scores) = v.get("scores").and_then(Value::as_array) {
+                if scores.iter().all(Value::is_number) && scores.len() <= documents {
+                    let results: Vec<Scored> = scores
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, s)| {
+                            Some(Scored {
+                                index: i,
+                                score: s.as_f64()?,
+                            })
+                        })
+                        .collect();
+                    return Some(Ranked {
+                        results,
+                        tokens: None,
+                        id: None,
+                        meta: None,
+                    });
+                }
+            }
+            if let Some(scores) = v.as_array() {
+                if scores.iter().all(Value::is_number) && scores.len() <= documents {
+                    let results: Vec<Scored> = scores
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, s)| {
+                            Some(Scored {
+                                index: i,
+                                score: s.as_f64()?,
+                            })
+                        })
+                        .collect();
+                    return Some(Ranked {
+                        results,
+                        tokens: None,
+                        id: None,
+                        meta: None,
+                    });
+                }
+                if scores.iter().all(Value::is_object) && !scores.is_empty() {
+                    return decode_scored_list(scores, "score", documents).map(|results| Ranked {
+                        results,
+                        tokens: None,
+                        id: None,
+                        meta: None,
+                    });
+                }
+            }
+            match v.get("results").or_else(|| v.get("data")) {
+                Some(Value::Array(l)) => (l, "relevance_score"),
+                _ => return None,
+            }
+        }
         _ => match v.get("results").or_else(|| v.get("data")) {
             Some(Value::Array(l)) => (l, "relevance_score"),
             _ => return None,
@@ -319,6 +385,9 @@ mod tests {
         assert_eq!(c["documents"], json!(["a", "b", "{\"title\":\"c\"}"]));
         assert_eq!(c["top_n"], 2);
         assert_eq!(encode(RerankApi::TopK, &r, "m", "")["top_k"], 2);
+        let t = encode(RerankApi::Texts, &r, "gte-reranker", "");
+        assert_eq!(t["texts"], json!(["a", "b", "{\"title\":\"c\"}"]));
+        assert!(t.get("documents").is_none());
         let w = encode(RerankApi::WorkersAi, &r, "m", "us-east-1");
         assert_eq!(w["query"], "q");
         assert_eq!(w["contexts"], json!([{"text": "a"}, {"text": "b"}, {"text": "{\"title\":\"c\"}"}]));
@@ -374,5 +443,13 @@ mod tests {
             .is_none()
         );
         assert!(decode_answer(RerankApi::Cohere, &json!({}), 3).is_none());
+        let infinity = decode_answer(
+            RerankApi::Texts,
+            &json!([{"index": 1, "score": 0.72}, {"index": 0, "score": 0.71}]),
+            2,
+        )
+        .unwrap();
+        assert_eq!(infinity.results.len(), 2);
+        assert_eq!(infinity.results[0].index, 1);
     }
 }

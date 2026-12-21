@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { DeploymentResource, ModelResource, ModelSpec, RouteResource } from '@/lib/api/types';
 import { resourceName, splitList } from '@/lib/validation';
 
-import type { OperationClass } from './operations';
+import { OPERATION_CLASSES, type OperationClass } from './operations';
 import { collectLeaves } from './types';
 
 export interface AddModelValues {
@@ -119,7 +119,7 @@ export const addModelSchema = z
     outputPrice: optionalMoney,
     accessTeams: teamList,
     operationsOverride: z.boolean(),
-    operations: z.array(z.string()),
+    operations: z.array(z.enum(OPERATION_CLASSES)),
   })
   .superRefine((v, ctx) => {
     if (v.deploymentMode === 'route' && !v.route)

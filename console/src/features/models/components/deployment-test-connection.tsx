@@ -10,9 +10,7 @@ import {
   type TestState,
 } from '@/features/providers/components/test-connection';
 
-/**
- * Runs the provider’s connection test against one saved deployment (minimal upstream call).
- */
+/** Runs `POST /providers/{provider}:test` with `{ deployment }` — rerank/embed/chat probe for that deployment. */
 export function DeploymentTestConnection({
   provider,
   deployment,

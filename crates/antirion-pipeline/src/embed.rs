@@ -44,7 +44,7 @@ pub(crate) fn rerank_op(api: RerankApi) -> UpstreamOp<'static> {
             class: "rerank",
             path: "/rerank",
         },
-        RerankApi::Compatible | RerankApi::TopK => UpstreamOp::OpenAi {
+        RerankApi::Compatible | RerankApi::TopK | RerankApi::Texts => UpstreamOp::OpenAi {
             class: "rerank",
             path: "/rerank",
         },

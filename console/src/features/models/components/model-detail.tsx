@@ -446,6 +446,13 @@ export function ModelDetail({ view, defaults = [], onEdit, onOpenModel }: ModelD
               </Button>
             ) : null}
             <PlaygroundLink model={view.name} />
+            {view.leaves.length > 0 && deployments.get(view.leaves[0] ?? '') ? (
+              <DeploymentTestConnection
+                provider={deployments.get(view.leaves[0] ?? '')!.spec.provider}
+                deployment={view.leaves[0] ?? ''}
+                onDone={() => void reloadHealth()}
+              />
+            ) : null}
             {more.length > 0 ? <MenuButton items={more} label="More" /> : null}
             <span className="ml-auto">
               <CopyLinkButton />

@@ -235,6 +235,51 @@ async fn list(call: &Call, p: &Arc<ProviderRt>, listing: Listing, key: Option<&s
     out
 }
 
+fn rerank_probe(d: &DeploymentRt) -> (UpstreamOp<'static>, Option<Value>, bool) {
+    let texts = antirion_providers::openai_compatible_rerank_texts(d);
+    (
+        UpstreamOp::OpenAi {
+            class: "rerank",
+            path: "/rerank",
+        },
+        Some(if texts {
+            json!({
+                "model": d.model,
+                "query": "test",
+                "texts": ["first", "second"],
+                "top_n": 1
+            })
+        } else {
+            json!({
+                "model": d.model,
+                "query": "test",
+                "documents": ["first", "second"],
+                "top_n": 1
+            })
+        }),
+        true,
+    )
+}
+
+/// A minimal call that matches what the playground sends for embeddings or rerank-only deployments.
+fn probe_for_deployment(d: &DeploymentRt) -> (UpstreamOp<'static>, Option<Value>, bool) {
+    let caps = &d.capabilities;
+    if caps.probe_rerank() {
+        return rerank_probe(d);
+    }
+    if caps.probe_embed() {
+        return (
+            UpstreamOp::OpenAi {
+                class: "embed",
+                path: "/embeddings",
+            },
+            Some(json!({"model": d.model, "input": "test"})),
+            true,
+        );
+    }
+    probe(d)
+}
+
 /// What a minimal call sends: a models list where the type has one, a token count where it is free,
 /// else a one-token completion; and whether it is a completion (recorded in the ledger).
 fn probe(d: &DeploymentRt) -> (UpstreamOp<'static>, Option<Value>, bool) {
@@ -400,7 +445,7 @@ async fn minimal_call(
     d: &DeploymentRt,
     key: Option<&str>,
 ) -> (Result<Answer, Failure>, bool, bool) {
-    let (op, body, completion) = probe(d);
+    let (op, body, completion) = probe_for_deployment(d);
     let listing = body.is_none();
     let request_id = RequestId::generate();
     let prepared = d.build_request(UpstreamCall {
@@ -904,6 +949,43 @@ pub(crate) async fn models(call: &Call, name: &str) -> Result<Response, AdminErr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn openai_compatible_rerank_provider_probe_hits_rerank() {
+        let doc = json!({
+            "providers": {"p": {"type": "openai_compatible", "base_url": "http://h:8003", "auth": {"api_key": "k"},
+                           "capabilities": {"operations": ["rerank"]}}},
+            "deployments": {"d": {"provider": "p", "model": "gte-reranker-modernbert-base"}}
+        });
+        let table = antirion_providers::compile(&doc).unwrap();
+        let d = table.deployments["d"].as_ref().clone();
+        let (op, body, completion) = probe_for_deployment(&d);
+        assert!(completion);
+        let body = body.expect("rerank body");
+        assert!(body.get("texts").is_some(), "expected texts upstream body");
+        let UpstreamOp::OpenAi { class, path, .. } = op else {
+            panic!("expected rerank op");
+        };
+        assert_eq!(class, "rerank");
+        assert_eq!(path, "/rerank");
+        let rid = RequestId::generate();
+        let req = d
+            .build_request(UpstreamCall {
+                op,
+                stream: false,
+                body: antirion_egress::Payload::from(serde_json::to_vec(&body).unwrap_or_default()),
+                content_type: Some(HeaderValue::from_static("application/json")),
+                request_id: &rid,
+                response_timeout: TIMEOUT,
+                connect_timeout: None,
+                anthropic: None,
+                key: None,
+                byok: None,
+            })
+            .unwrap()
+            .request;
+        assert_eq!(req.uri.to_string(), "http://h:8003/rerank");
+    }
 
     #[test]
     fn cloudflare_probe_uses_chat_completions_not_run() {

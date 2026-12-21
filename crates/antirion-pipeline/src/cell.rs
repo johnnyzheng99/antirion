@@ -88,6 +88,9 @@ fn rerank_api(d: &DeploymentRt) -> Option<RerankApi> {
                 .unwrap_or(false);
             Some(if top_k {
                 RerankApi::TopK
+            } else if antirion_providers::openai_compatible_rerank_texts(d)
+            {
+                RerankApi::Texts
             } else {
                 RerankApi::Compatible
             })
