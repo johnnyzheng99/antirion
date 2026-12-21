@@ -8,12 +8,21 @@ import {
   emptyAssembled,
   emptyComposer,
   endpointOfPath,
+  withRerankSamplesIfEmpty,
   parseBody,
   splitEvents,
   type StreamEvent,
 } from '../body';
 
 describe('playground bodies', () => {
+  it('fills rerank samples when switching endpoint with empty query and documents', () => {
+    const chat = emptyComposer('chat_completions', 'm');
+    const rerank = withRerankSamplesIfEmpty({ ...chat, endpoint: 'rerank' });
+    expect(rerank.rerankQuery.length).toBeGreaterThan(0);
+    expect(rerank.rerankDocuments.split('\n').length).toBeGreaterThanOrEqual(3);
+    expect(withRerankSamplesIfEmpty({ ...rerank, rerankQuery: 'keep' }).rerankQuery).toBe('keep');
+  });
+
   it('writes each dialect: system, conversation, parameters', () => {
     const c = {
       ...emptyComposer('chat_completions', 'm'),
@@ -56,6 +65,14 @@ describe('playground bodies', () => {
       model: 'm',
       input: 'hi',
       voice: 'alloy',
+    });
+    const rerank = emptyComposer('rerank', 'm');
+    expect(rerank.rerankQuery.length).toBeGreaterThan(0);
+    expect(rerank.rerankDocuments.includes('\n')).toBe(true);
+    expect(buildBody(rerank)).toMatchObject({
+      model: 'm',
+      query: rerank.rerankQuery,
+      top_n: 2,
     });
     expect(
       buildBody({

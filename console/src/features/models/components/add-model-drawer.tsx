@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/choice';
 import { Combobox, Field, Input, MultiSelect, Segmented, Select, Textarea } from '@/components/ui/form';
 import { Autocomplete, type SelectOption } from '@/components/ui/select';
 import { useCan } from '@/components/ui/gate';
@@ -26,12 +27,15 @@ import { addManyModels, dedupeUpstreams, planAddManyRows } from '../add-many';
 import {
   type AddModelValues,
   addModelSchema,
+  deploymentCapabilitiesFrom,
   deploymentNameFor,
   EMPTY_ADD_MODEL,
   modelNameFor,
   toModelSpec,
   unusedDeployments,
 } from '../form';
+import { DeploymentOperationPickers } from './deployment-operation-pickers';
+import type { OperationClass } from '../operations';
 import { fromPerMillion, toPerMillion } from '../catalog';
 import { useEffectivePrice, useModelLabelOptions, useRouteMap } from '../hooks';
 import { describeNode } from '../tree';
@@ -328,6 +332,7 @@ export function AddModelDrawer({
         return;
       }
       const existing = v.deploymentMode === 'existing' ? v.existingDeployment : (reuse?.name ?? null);
+      const capabilities = deploymentCapabilitiesFrom(v);
       await addModel({
         name: v.name,
         spec: toModelSpec(v),
@@ -348,6 +353,7 @@ export function AddModelDrawer({
                       },
                     }
                   : {}),
+                ...(capabilities ? { capabilities } : {}),
               }
             : null,
       });
@@ -627,6 +633,37 @@ export function AddModelDrawer({
                     </div>
                   ) : null}
                 </div>
+                {values.deploymentMode === 'new' ? (
+                  <div className="flex flex-col gap-3">
+                    <div>
+                      <div className="text-ui font-semibold text-fg">Operations</div>
+                      <p className="text-caption text-muted">
+                        Saved on each new deployment. Pick every API this model should answer.
+                      </p>
+                    </div>
+                    <Switch
+                      label="Set operations explicitly"
+                      checked={values.operationsOverride}
+                      onChange={(on) => set('operationsOverride', on)}
+                    />
+                    {values.operationsOverride ? (
+                      <DeploymentOperationPickers
+                        value={values.operations}
+                        onChange={(ops) => {
+                          const next: OperationClass[] =
+                            ops.includes('vision') && !ops.includes('generate')
+                              ? [...new Set<OperationClass>([...ops, 'generate'])]
+                              : ops;
+                          set('operations', next);
+                          if (errors.operations) setErrors(({ operations: _o, ...rest }) => rest);
+                        }}
+                      />
+                    ) : null}
+                    {errors.operations ? (
+                      <p className="text-caption text-error">{errors.operations}</p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {manyMode && manyRows.length > 0 ? (
                   <div className="overflow-x-auto rounded-control border border-line">
                     <table className="w-full min-w-[420px] text-caption">

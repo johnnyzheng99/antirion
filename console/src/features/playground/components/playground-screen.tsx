@@ -22,6 +22,7 @@ import {
   buildBody,
   composerErrors,
   emptyComposer,
+  withRerankSamplesIfEmpty,
   endpointAllowsStream,
   endpointOfPath,
   endpointUsesChatForm,
@@ -88,7 +89,8 @@ interface Editor {
 }
 
 function editorOf(composer: Composer): Editor {
-  return { composer, mode: 'form', json: pretty(buildBody(composer)), jsonEdited: false };
+  const c = withRerankSamplesIfEmpty(composer);
+  return { composer: c, mode: 'form', json: pretty(buildBody(c)), jsonEdited: false };
 }
 
 /** A body in the playground: in the form when the form says all of it, else as JSON. */
@@ -259,13 +261,15 @@ function Playground() {
   const live = run?.status === 'sending' || run?.status === 'streaming';
 
   function setEndpoint(endpoint: Endpoint) {
-    setComposer({
-      ...composer,
-      endpoint,
-      model: defaultModelForEndpoint(views, endpoint, composer.model, capabilities, deployments),
-      stream: endpointAllowsStream(endpoint),
-      maxTokens: endpoint === 'messages' && !composer.maxTokens ? '1024' : composer.maxTokens,
-    });
+    setComposer(
+      withRerankSamplesIfEmpty({
+        ...composer,
+        endpoint,
+        model: defaultModelForEndpoint(views, endpoint, composer.model, capabilities, deployments),
+        stream: endpointAllowsStream(endpoint),
+        maxTokens: endpoint === 'messages' && !composer.maxTokens ? '1024' : composer.maxTokens,
+      }),
+    );
   }
 
   const changeForm = setComposer;

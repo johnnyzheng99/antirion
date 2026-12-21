@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { BrandMark } from '@/components/ui/icon';
 import { KeyboardHintsSlot } from '@/components/ui/keyboard-hints';
 import { Toaster } from '@/components/ui/misc';
-import { Dialog } from '@/components/ui/overlay';
 import { activeNav, GO_KEYS, navAllowed, navItem, SETTINGS_NAV } from '@/lib/nav';
 import { Forbidden } from '@/components/ui/gate';
 import { PageHeader } from '@/components/ui/layout';
@@ -150,34 +149,6 @@ export function Splash() {
   );
 }
 
-function SessionExpiredDialog() {
-  const status = useSession((s) => s.status);
-  const router = useRouter();
-  const pathname = usePathname();
-  return (
-    <Dialog
-      open={status === 'expired'}
-      onClose={() => undefined}
-      title="Your session expired"
-      description="Sign in again to pick up where you left off."
-      size="sm"
-      role="alertdialog"
-      footer={
-        <Button
-          variant="primary"
-          onClick={() =>
-            router.replace(`/login/?next=${encodeURIComponent(pathname + window.location.search)}`)
-          }
-        >
-          Sign in again
-        </Button>
-      }
-    >
-      <p className="text-ui text-muted">Unsaved changes on this page will be lost.</p>
-    </Dialog>
-  );
-}
-
 /**
  * The console frame: topbar, sidebar and the page. It renders only once the session is known, so
  * the static HTML is a splash with no per-user data.
@@ -199,13 +170,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     // for them would only add a denied call to the audit log on every load.
     if (status === 'authenticated' && useSession.getState().me?.principal.type === 'user')
       void pullPreferences();
-    if (status === 'anonymous') {
+    if (status === 'anonymous' || status === 'expired') {
       const next = pathname + window.location.search;
       router.replace(`/login/${next && next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`);
     }
   }, [status, pullPreferences, router, pathname]);
 
-  if (status !== 'authenticated' && status !== 'expired') return <Splash />;
+  if (status !== 'authenticated') return <Splash />;
 
   return (
     <>
@@ -233,7 +204,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ShortcutsDialog />
       <AccountDialog />
       <SettingsDialog />
-      <SessionExpiredDialog />
       <ChangeControlHost />
       <Toaster />
     </>

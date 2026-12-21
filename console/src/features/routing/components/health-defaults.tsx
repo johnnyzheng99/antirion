@@ -34,22 +34,8 @@ import {
 import { useRouting } from '../store';
 import { isRecord, type Json } from '../types';
 import { HedgingFields, ResponseChecks } from './resilience-fields';
+import { PausedDeploymentsNotice } from './paused-deployments';
 import { useEdited } from '@/lib/hooks';
-
-const STATE_LABEL: Record<DeploymentHealth['state'], string> = {
-  closed: 'Healthy',
-  open: 'Paused',
-  half_open: 'Testing',
-  disabled: 'Turned off',
-};
-
-function cooldownLeft(h: DeploymentHealth, now: Date): string {
-  const until = h.open_until ?? h.cooldown_until ?? h.disabled_until;
-  if (!until) return h.state === 'half_open' ? 'testing with a trial request' : '—';
-  const left = new Date(until).getTime() - now.getTime();
-  if (left <= 0) return 'about to be tested again';
-  return `retried ${formatRelative(until, now)}`;
-}
 
 /** Open circuits with what tripped them, in-flight requests against the cap, and route sessions. */
 export function HealthPanel({
@@ -64,7 +50,6 @@ export function HealthPanel({
   const health = useRouting((s) => s.health);
   const gateway = useRouting((s) => s.gateway);
   const canReset = useCan('deleteRouteAffinity');
-  const now = new Date();
   const list = health.data ?? [];
   const open = list.filter((h) => h.state !== 'closed');
   const admission = gateway.data?.admission;
@@ -85,27 +70,13 @@ export function HealthPanel({
               : `All ${plural(list.length, 'deployment')} are taking traffic: none is paused after errors.`}
           </p>
         ) : (
-          <ul aria-label="Paused deployments" className="flex flex-col">
-            {open.map((h) => (
-              <li
-                key={healthName(h)}
-                className="flex flex-col gap-0.5 border-b border-line py-2 text-ui last:border-0"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="mono font-semibold text-fg">{healthName(h)}</span>
-                  <Badge tone={h.state === 'half_open' ? 'warn' : 'error'}>{STATE_LABEL[h.state]}</Badge>
-                </div>
-                <span className="text-caption text-muted">
-                  {h.trip_error_rate != null
-                    ? `Tripped at ${formatPercent(h.trip_error_rate, 1)} errors`
-                    : 'Tripped'}
-                  {` · ${plural(h.window.failures, 'failure')} in ${plural(h.window.requests, 'request')}`}
-                  {` · ${cooldownLeft(h, now)}`}
-                  {h.trips > 1 ? ` · paused ${plural(h.trips, 'time')}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <PausedDeploymentsNotice
+            variant="panel"
+            items={open}
+            onResumed={() => {
+              void useRouting.getState().load({ quiet: true });
+            }}
+          />
         )
       ) : null}
       <div className="mt-4 flex flex-col gap-1.5">

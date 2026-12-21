@@ -59,6 +59,7 @@ import { ActivityList } from './activity-tab';
 import { AliasDialog, paramCount, RemoveAliasDialog } from './alias-dialog';
 import { DeploymentDrawer } from './deployment-drawer';
 import { DeploymentMenu, reloadHealth } from './deployment-menu';
+import { DeploymentTestConnection } from './deployment-test-connection';
 import { RuntimeState, TurnOffDialog, useDisablesFor } from './deployment-runtime';
 import { FallbackEditor } from './fallback-editor';
 import { MigrationPanel } from './migration-panel';
@@ -633,11 +634,19 @@ export function ModelDetail({ view, defaults = [], onEdit, onOpenModel }: ModelD
       <DetailSection
         title="Deployments"
         aside={
-          canReplace ? (
-            <Button size="sm" icon="route" onClick={() => setDialog('chain')}>
-              Edit fallback chain
-            </Button>
-          ) : null
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            {view.leaves.length === 1 && deployments.get(view.leaves[0] ?? '') ? (
+              <DeploymentTestConnection
+                provider={deployments.get(view.leaves[0] ?? '')!.spec.provider}
+                deployment={view.leaves[0] ?? ''}
+              />
+            ) : null}
+            {canReplace ? (
+              <Button size="sm" icon="route" onClick={() => setDialog('chain')}>
+                Edit fallback chain
+              </Button>
+            ) : null}
+          </span>
         }
       >
         {view.leaves.length === 0 ? (
@@ -694,12 +703,21 @@ export function ModelDetail({ view, defaults = [], onEdit, onOpenModel }: ModelD
                       </Td>
                       <Td className="text-right">
                         {dep ? (
-                          <DeploymentMenu
-                            deployment={dep}
-                            health={h}
-                            onEdit={() => setDialog({ deployment: leaf })}
-                            onTurnOff={() => setDialog({ turnOff: leaf })}
-                          />
+                          <span className="flex items-center justify-end gap-2">
+                            {view.leaves.length > 1 ? (
+                              <DeploymentTestConnection
+                                compact
+                                provider={dep.spec.provider}
+                                deployment={leaf}
+                              />
+                            ) : null}
+                            <DeploymentMenu
+                              deployment={dep}
+                              health={h}
+                              onEdit={() => setDialog({ deployment: leaf })}
+                              onTurnOff={() => setDialog({ turnOff: leaf })}
+                            />
+                          </span>
                         ) : null}
                       </Td>
                     </Tr>

@@ -238,6 +238,7 @@ export async function addModel(input: {
     provider: string;
     model: string;
     price?: { input: string; output: string; cache_read?: string };
+    capabilities?: { operations?: string[] };
   } | null;
   existingDeployment: string | null;
   /** A shared route the Model follows instead of a deployment of its own. */
@@ -251,6 +252,7 @@ export async function addModel(input: {
       provider: input.deployment.provider,
       model: input.deployment.model,
       ...(input.deployment.price ? { price: input.deployment.price } : {}),
+      ...(input.deployment.capabilities ? { capabilities: input.deployment.capabilities } : {}),
     });
     created = dep.name;
     useCatalog.setState((s) => ({

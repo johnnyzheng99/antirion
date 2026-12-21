@@ -77,6 +77,17 @@ describe('model forms', () => {
     expect(addModelSchema.safeParse(v).success).toBe(false);
     expect(addModelSchema.safeParse({ ...v, outputPrice: '2' }).success).toBe(true);
   });
+  it('requires at least one operation on a new deployment', () => {
+    const base = {
+      ...EMPTY_ADD_MODEL,
+      name: 'p/m',
+      provider: 'p',
+      upstreamModel: 'm',
+    };
+    expect(addModelSchema.safeParse({ ...base, operations: [] }).success).toBe(false);
+    expect(addModelSchema.safeParse({ ...base, operationsOverride: false }).success).toBe(false);
+    expect(addModelSchema.safeParse(base).success).toBe(true);
+  });
   it('keeps the tree and aliases when editing', () => {
     const spec = { target: 'dep', aliases: { fast: {} }, tier: 'fast', display_name: 'Old' };
     const edited = applyModelEdit(spec, {

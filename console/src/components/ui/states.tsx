@@ -437,13 +437,21 @@ export function InlineError({ error, onReload }: { error: unknown; onReload?: ()
       <div className="min-w-0 flex-1">
         <p>{describeError(error)}</p>
         {error instanceof ApiError && error.details.length > 1 ? (
-          <ul className="mt-1 list-disc pl-4 text-caption text-muted">
-            {error.details.map((d, i) => (
-              <li key={i}>
-                <span className="mono">{d.path}</span>: {d.message}
-              </li>
-            ))}
-          </ul>
+          <details className="group mt-1.5">
+            <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-caption text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+              <Icon name="chevronRight" size={12} className="transition-transform group-open:rotate-90" />
+              {error.details.length === 1
+                ? 'One more detail'
+                : `${error.details.length} more details`}
+            </summary>
+            <ul className="mt-1 list-disc pl-4 text-caption text-muted">
+              {error.details.map((d, i) => (
+                <li key={i}>
+                  <span className="mono">{d.path}</span>: {d.message}
+                </li>
+              ))}
+            </ul>
+          </details>
         ) : null}
         {error instanceof ApiError && error.requestId ? <CopyRequestId id={error.requestId} /> : null}
       </div>

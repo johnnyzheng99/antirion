@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { DeploymentResource, ModelResource, ModelSpec, RouteResource } from '@/lib/api/types';
 import { resourceName, splitList } from '@/lib/validation';
 
+import type { OperationClass } from './operations';
 import { collectLeaves } from './types';
 
 export interface AddModelValues {
@@ -26,6 +27,9 @@ export interface AddModelValues {
   inputPrice: string;
   outputPrice: string;
   accessTeams: string;
+  /** Written to a new deployment’s `capabilities.operations` when set. */
+  operationsOverride: boolean;
+  operations: OperationClass[];
 }
 
 export const EMPTY_ADD_MODEL: AddModelValues = {
@@ -46,6 +50,8 @@ export const EMPTY_ADD_MODEL: AddModelValues = {
   inputPrice: '',
   outputPrice: '',
   accessTeams: '',
+  operationsOverride: true,
+  operations: ['generate'],
 };
 
 const label = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -112,6 +118,8 @@ export const addModelSchema = z
     inputPrice: optionalMoney,
     outputPrice: optionalMoney,
     accessTeams: teamList,
+    operationsOverride: z.boolean(),
+    operations: z.array(z.string()),
   })
   .superRefine((v, ctx) => {
     if (v.deploymentMode === 'route' && !v.route)
@@ -120,6 +128,12 @@ export const addModelSchema = z
       ctx.addIssue({ code: 'custom', path: ['existingDeployment'], message: 'Select a deployment' });
     if (v.deploymentMode === 'new') {
       if (!v.provider) ctx.addIssue({ code: 'custom', path: ['provider'], message: 'Select a provider' });
+      if (!v.operationsOverride || v.operations.length === 0)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['operations'],
+          message: 'Select at least one operation for the new deployment',
+        });
       if (v.addQuantity === 'many') {
         const ids = [...new Set(v.upstreamModels.map((s) => s.trim()).filter(Boolean))];
         if (ids.length === 0)
@@ -191,6 +205,11 @@ export function modelNameFor(provider: string, upstream: string): string {
     .filter(Boolean)
     .join('/');
   return modelPart ? `${p}/${modelPart}`.slice(0, 128) : '';
+}
+
+/** Operations for a deployment created from the Add model form. */
+export function deploymentCapabilitiesFrom(v: AddModelValues): { operations: OperationClass[] } | undefined {
+  return v.operationsOverride && v.operations.length > 0 ? { operations: v.operations } : undefined;
 }
 
 export function toModelSpec(v: AddModelValues): ModelSpec {

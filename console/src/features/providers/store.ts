@@ -113,7 +113,7 @@ export const useProviders = create<ProvidersState>()((set, get) => ({
   },
 
   async testKey(name, key) {
-    const result = await providersApi.test(name, key);
+    const result = await providersApi.test(name, { credential: key });
     set((s) => ({ keyTests: { ...s.keyTests, [`${name}/${key}`]: result } }));
     void loadSlot(set, get, 'status', providersApi.status, { quiet: true });
     return result;

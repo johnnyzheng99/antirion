@@ -3,7 +3,13 @@ import type { ProviderModel } from '@/features/providers/api';
 import type { TokenUnit } from '@/lib/format';
 
 import { fromPerMillion, toPerMillion } from './catalog';
-import { deploymentNameFor, modelNameFor, toModelSpec, type AddModelValues } from './form';
+import {
+  deploymentCapabilitiesFrom,
+  deploymentNameFor,
+  modelNameFor,
+  toModelSpec,
+  type AddModelValues,
+} from './form';
 import { addModel } from './store';
 
 export interface AddManyRow {
@@ -126,6 +132,9 @@ export async function addManyModels(input: {
                 provider: values.provider,
                 model: row.upstream,
                 ...(price ? { price } : {}),
+                ...(deploymentCapabilitiesFrom(values)
+                  ? { capabilities: deploymentCapabilitiesFrom(values) }
+                  : {}),
               }
             : null,
       });

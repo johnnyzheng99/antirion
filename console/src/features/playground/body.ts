@@ -61,7 +61,38 @@ export interface Composer {
 /** Messages needs a cap on the answer; the form starts with this one. */
 export const DEFAULT_MAX_TOKENS = '1024';
 
+const RERANK_SAMPLE_QUERY =
+  'Which passage best explains how Antirion picks a deployment when a rule sends traffic to a tier?';
+
+const RERANK_SAMPLE_DOCUMENTS = [
+  'Antirion evaluates routing rules from top to bottom. The first rule whose conditions match chooses a target such as a deployment, tier, or fallback chain.',
+  'Embeddings turn text into vectors for semantic search. Similar passages score higher in cosine distance.',
+  'Provider credentials are tested with a minimal upstream call or a models list when the deployment is not named.',
+].join('\n');
+
+/** Sample rerank query, documents and top_n for trying the rerank endpoint in the playground. */
+export function rerankSamples(): Pick<Composer, 'rerankQuery' | 'rerankDocuments' | 'rerankTopN'> {
+  return {
+    rerankQuery: RERANK_SAMPLE_QUERY,
+    rerankDocuments: RERANK_SAMPLE_DOCUMENTS,
+    rerankTopN: '2',
+  };
+}
+
+function rerankFieldsEmpty(c: Composer): boolean {
+  if (c.rerankQuery.trim()) return false;
+  return !c.rerankDocuments.split('\n').some((line) => line.trim());
+}
+
+/** Puts sample rerank text in when the operator switches to Rerank with empty fields. */
+export function withRerankSamplesIfEmpty(c: Composer): Composer {
+  if (c.endpoint !== 'rerank' || !rerankFieldsEmpty(c)) return c;
+  const sample = rerankSamples();
+  return { ...c, ...sample };
+}
+
 export function emptyComposer(endpoint: Endpoint = 'chat_completions', model = ''): Composer {
+  const rerank = endpoint === 'rerank';
   return {
     endpoint,
     model,
@@ -70,9 +101,7 @@ export function emptyComposer(endpoint: Endpoint = 'chat_completions', model = '
     input: '',
     speechInput: '',
     voice: 'alloy',
-    rerankQuery: '',
-    rerankDocuments: '',
-    rerankTopN: '',
+    ...(rerank ? rerankSamples() : { rerankQuery: '', rerankDocuments: '', rerankTopN: '' }),
     audioFileName: '',
     audioFileBase64: '',
     speechRefFileName: '',

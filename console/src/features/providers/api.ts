@@ -29,8 +29,11 @@ export const providersApi = {
   /** A merge patch of the provider's spec, against the ETag it was read with. */
   patch: (name: string, spec: Record<string, unknown>, etag: string | undefined): Promise<ProviderResource> =>
     api.patch('/providers/{name}', { path: { name }, body: { spec }, ifMatch: etag }),
-  test: (name: string, credential?: string): Promise<ProviderTestResult> =>
-    api.post('/providers/{name}:test', { path: { name }, ...(credential ? { body: { credential } } : {}) }),
+  test: (
+    name: string,
+    body?: { credential?: string; deployment?: string },
+  ): Promise<ProviderTestResult> =>
+    api.post('/providers/{name}:test', { path: { name }, ...(body ? { body } : {}) }),
   /** Tests a provider that is not saved: the form's values, as a create would check them. */
   testSpec: (name: string, spec: ProviderSpec): Promise<ProviderTestResult> =>
     api.post('/providers:test', { body: { name, spec } }),

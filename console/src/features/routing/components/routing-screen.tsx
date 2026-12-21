@@ -74,6 +74,7 @@ import { ChangeFeed, isRoutingChange, PendingChanges } from './changes-tab';
 import { PENDING } from '@/features/change-requests/api';
 import { useChangeRequests } from '@/features/change-requests/store';
 import { DefaultsPanel, HealthPanel, ResetSessionsDialog } from './health-defaults';
+import { PausedDeploymentsNotice } from './paused-deployments';
 import { LiveDecisions } from './live-decisions';
 import { RuleRow, strategyLabel, Targets } from './rule-row';
 import { DefaultTargetDrawer, NewRouteDrawer, RouteSettingsDrawer } from './route-drawer';
@@ -616,12 +617,7 @@ export function RoutingScreen() {
           ) : null}
         </>
       ) : null}
-      {open.map((h) => (
-        <Banner key={healthName(h)} tone="error" title={`${healthName(h)} is paused after errors`}>
-          {plural(h.window.failures, 'failure')} in its last {plural(h.window.requests, 'request')}; it has
-          paused {plural(h.trips, 'time')}. Requests go to the next deployment until it recovers.
-        </Banner>
-      ))}
+      <PausedDeploymentsNotice items={open} onResumed={() => void load({ quiet: true })} />
       {stopped.map(({ rule, entry }) => (
         <Banner
           key={entry.path}
