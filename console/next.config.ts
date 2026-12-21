@@ -40,7 +40,17 @@ export default function config(phase: string): NextConfig {
     poweredByHeader: false,
     productionBrowserSourceMaps: false,
     images: { unoptimized: true },
-    env: { NEXT_PUBLIC_UI_PATH: uiPath },
+    env: {
+      NEXT_PUBLIC_UI_PATH: uiPath,
+      // Dev sign-in only: pre-fills the admin token field (`pnpm dev` / `dev:all`). Not set in export builds.
+      ...(dev
+        ? {
+            NEXT_PUBLIC_DEV_BOOTSTRAP_TOKEN:
+              process.env.ANTIRION_BOOTSTRAP_TOKEN?.trim() ||
+              'dev-bootstrap-token-0123456789abcdef0123',
+          }
+        : {}),
+    },
     typedRoutes: false,
     ...(dev
       ? {

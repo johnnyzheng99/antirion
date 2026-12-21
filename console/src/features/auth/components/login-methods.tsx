@@ -228,6 +228,12 @@ export function MethodsStep({ next }: { next: string }) {
 
 const tokenSchema = z.object({ token: z.string().trim().min(8, 'Paste your admin token') });
 
+/** Default bootstrap token on the sign-in form in `next dev` only (see `next.config.ts`). */
+function devAdminTokenPrefill(): string {
+  if (process.env.NODE_ENV !== 'development') return '';
+  return process.env.NEXT_PUBLIC_DEV_BOOTSTRAP_TOKEN?.trim() ?? '';
+}
+
 /** The admin-token form: the token goes once to `POST /auth/session` and is never stored. */
 export function TokenStep() {
   const signIn = useLogin((s) => s.signInWithToken);
@@ -236,7 +242,7 @@ export function TokenStep() {
   const organization = useLogin((s) => s.organization);
   const go = useLogin((s) => s.go);
   const options = useLogin((s) => s.options);
-  const [token, setToken] = useState('');
+  const [token, setToken] = useState(devAdminTokenPrefill);
   const [fieldError, setFieldError] = useState<string | undefined>();
   const inputRef = useRef<HTMLInputElement>(null);
   const onlyToken = (options?.methods ?? []).every((m) => m.type === 'token');
@@ -291,7 +297,9 @@ export function TokenStep() {
           hint={
             setup
               ? "Paste the bootstrap token. It's used once to start your session and isn't stored."
-              : "Paste an admin token or the bootstrap token. It's used once to start your session and isn't stored."
+              : devAdminTokenPrefill()
+                ? 'Filled in for local development from ANTIRION_BOOTSTRAP_TOKEN (or the default dev token).'
+                : "Paste an admin token or the bootstrap token. It's used once to start your session and isn't stored."
           }
         >
           <SecretInput

@@ -131,4 +131,7 @@ console.log(`[dev:all] UI  → http://localhost:3001/ui/`);
 console.log(`[dev:all] API → http://127.0.0.1:${adminPort}/admin/v1 (proxied from :3001)`);
 if (watch) console.log('[dev:all] Rust changes rebuild and restart the gateway (cargo-watch).');
 
-run('ui', 'pnpm', ['dev'], { cwd: consoleDir, env: process.env });
+run('ui', 'pnpm', ['dev'], {
+  cwd: consoleDir,
+  env: { ...process.env, ANTIRION_BOOTSTRAP_TOKEN: gatewayEnv.ANTIRION_BOOTSTRAP_TOKEN },
+});
