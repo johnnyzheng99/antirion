@@ -21,3 +21,6 @@
 /bench/results/*
 !/bench/results/README.md
 /.env
+# Local Docker CLI state (custom DOCKER_CONFIG / downloaded buildx), not used by the repo or CI
+/.docker-auth/
+/.docker-cli/
