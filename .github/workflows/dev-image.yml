@@ -2,6 +2,10 @@
 # Tags the image with the git tag and :latest.
 name: dev-image
 
+permissions:
+  contents: read
+  packages: write
+
 on:
   workflow_dispatch:
     inputs:

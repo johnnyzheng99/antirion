@@ -131,6 +131,7 @@
    */
   main {
     --pane-h: calc(100dvh - 48px);
+    --page-sticky-offset: 0px;
   }
   @media (min-width: 768px) {
     main:has([data-keyboard-hints]) {

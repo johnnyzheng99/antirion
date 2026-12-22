@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore, type RefObject } from 'react';
 
 import { formatCostPerTokens, formatTokenPrice, type TokenUnit } from '@/lib/format';
 import { usePreferences } from '@/stores/preferences';
@@ -108,6 +108,23 @@ const HEADER_COMPACT_OFF = 8;
  * mount (not during hydration) and uses hysteresis so hiding the header's description does not
  * change scroll height in a way that toggles compact mode in a loop.
  */
+/** Keeps `#main --page-sticky-offset` in sync with a sticky page header's height for master-detail panes. */
+export function usePageStickyOffset(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const main = document.getElementById('main');
+    const el = ref.current;
+    if (!main || !el) return;
+    const sync = () => main.style.setProperty('--page-sticky-offset', `${el.offsetHeight}px`);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      main.style.removeProperty('--page-sticky-offset');
+    };
+  }, [ref]);
+}
+
 export function useMainScrolled(): boolean {
   const [compact, setCompact] = useState(false);
   useEffect(() => {

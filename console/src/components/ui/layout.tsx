@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { Children, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
-import { useMainScrolled } from '@/lib/hooks';
+import { useMainScrolled, usePageStickyOffset } from '@/lib/hooks';
 import { activeNav, navItem } from '@/lib/nav';
 
 import { Dot, type Tone } from './badge';
@@ -44,13 +44,17 @@ export interface PageHeaderProps {
  * takes its own line.
  */
 export function PageHeader({ title, description, context, meta, breadcrumb, actions }: PageHeaderProps) {
+  const headerRef = useRef<HTMLElement>(null);
   const compact = useMainScrolled();
+  usePageStickyOffset(headerRef);
   const facts = [description, meta, context].filter(
     (f) => f !== undefined && f !== null && f !== false && f !== '',
   );
   const hideFacts = compact && facts.length > 0;
   return (
     <header
+      ref={headerRef}
+      data-page-header
       className={cn(
         'sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-raised px-gutter max-sm:px-gutter-sm',
         'min-h-14 gap-y-2 py-3',
