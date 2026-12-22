@@ -54,7 +54,7 @@ export function MasterDetail({
       <div className="min-w-0 border-r border-line bg-canvas">{list}</div>
       <div className="min-w-0 bg-raised">
         {sticky ? (
-          <div className="sticky top-(--page-sticky-offset) z-[4] max-h-[calc(var(--pane-h)-var(--page-sticky-offset))] overflow-y-auto overscroll-contain">
+          <div className="sticky top-[var(--page-sticky-offset)] z-[4] max-h-[calc(var(--pane-h)-var(--page-sticky-offset))] overflow-y-auto overscroll-contain">
             {detail}
           </div>
         ) : (

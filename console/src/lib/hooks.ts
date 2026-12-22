@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useEffectEvent, useState, useSyncExternalStore, type RefObject } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react';
 
 import { formatCostPerTokens, formatTokenPrice, type TokenUnit } from '@/lib/format';
 import { usePreferences } from '@/stores/preferences';
@@ -103,14 +110,9 @@ const HEADER_COMPACT_ON = 48;
 /** Scroll back above this (px) before the header expands again (hysteresis stops layout bounce). */
 const HEADER_COMPACT_OFF = 8;
 
-/**
- * Whether `#main` has been scrolled enough to compact the sticky page header. Subscribes after
- * mount (not during hydration) and uses hysteresis so hiding the header's description does not
- * change scroll height in a way that toggles compact mode in a loop.
- */
 /** Keeps `#main --page-sticky-offset` in sync with a sticky page header's height for master-detail panes. */
 export function usePageStickyOffset(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const main = document.getElementById('main');
     const el = ref.current;
     if (!main || !el) return;
@@ -125,6 +127,11 @@ export function usePageStickyOffset(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+/**
+ * Whether `#main` has been scrolled enough to compact the sticky page header. Subscribes after
+ * mount (not during hydration) and uses hysteresis so hiding the header's description does not
+ * change scroll height in a way that toggles compact mode in a loop.
+ */
 export function useMainScrolled(): boolean {
   const [compact, setCompact] = useState(false);
   useEffect(() => {
