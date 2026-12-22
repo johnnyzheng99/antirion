@@ -34,6 +34,7 @@ import {
   paramValue,
   protocolCall,
   formatTtftWithTps,
+  failureDetail,
   outputTokensPerSecond,
   ttftMs,
 } from '../types';
@@ -260,7 +261,8 @@ function TimingTable({ timing }: { timing: Record<string, unknown> }) {
 
 /** The error a request ended with, in words first and its code as a muted chip. */
 function Failure({ record }: { record: LogRecord }) {
-  if (!record.error_message && !record.code) return null;
+  const { message, upstreamBody } = failureDetail(record);
+  if (!message && !upstreamBody && !record.code) return null;
   const model = record.model ?? record.requested_model ?? 'this model';
   const title =
     record.code === 'no_healthy_deployment'
@@ -271,21 +273,37 @@ function Failure({ record }: { record: LogRecord }) {
   const body =
     record.code === 'no_healthy_deployment'
       ? `Every deployment of ${model} was failing when this request arrived.`
-      : record.error_message;
+      : message;
   return (
     <div
       role="status"
-      className="flex items-start gap-2.5 rounded-control border border-[color-mix(in_oklab,var(--ant-error)_40%,transparent)] bg-[color-mix(in_oklab,var(--ant-error)_8%,transparent)] px-3 py-2.5"
+      className="flex flex-col gap-2 rounded-control border border-[color-mix(in_oklab,var(--ant-error)_40%,transparent)] bg-[color-mix(in_oklab,var(--ant-error)_8%,transparent)] px-3 py-2.5"
     >
-      <Dot tone="error" className="mt-1.5" />
-      <div className="min-w-0 flex-1">
-        <p className="text-ui font-semibold text-fg">{title}</p>
-        {body ? <p className="mt-0.5 text-ui text-muted">{body}</p> : null}
+      <div className="flex items-start gap-2.5">
+        <Dot tone="error" className="mt-1.5" />
+        <div className="min-w-0 flex-1">
+          <p className="text-ui font-semibold text-fg">{title}</p>
+          {body ? <p className="mt-0.5 text-ui text-muted">{body}</p> : null}
+        </div>
+        {record.code ? (
+          <Badge mono className="shrink-0">
+            {record.code}
+          </Badge>
+        ) : null}
       </div>
-      {record.code ? (
-        <Badge mono className="shrink-0">
-          {record.code}
-        </Badge>
+      {upstreamBody ? (
+        <pre className="mono max-h-48 overflow-auto rounded-sm border border-line bg-sunken p-2 text-caption break-words whitespace-pre-wrap text-fg">
+          {upstreamBody}
+        </pre>
+      ) : record.status_code != null &&
+        record.status_code >= 400 &&
+        !upstreamBody &&
+        record.attempts.some((a) => a.outcome !== 'success') ? (
+        <p className="text-caption text-muted">
+          To keep the provider&apos;s error body, turn on{' '}
+          <span className="mono text-fg">Keep the text of provider errors</span> under Settings →
+          Telemetry → What each record keeps.
+        </p>
       ) : null}
     </div>
   );
@@ -696,12 +714,17 @@ export function LogDrawer({
                           <Td mono>{a.deployment}</Td>
                           <Td>{capitalize(a.reason.replace(/_/g, ' '))}</Td>
                           <Td>
-                            <span className="flex items-center gap-1.5">
-                              <Dot tone={a.outcome === 'success' ? 'success' : 'error'} />
-                              {capitalize(a.outcome.replace(/_/g, ' '))}
-                              {a.status_code !== null ? <StatusCode code={a.status_code} /> : null}
-                              {a.failure_class ? (
-                                <span className="mono text-caption text-muted">{a.failure_class}</span>
+                            <span className="flex flex-col gap-1">
+                              <span className="flex items-center gap-1.5">
+                                <Dot tone={a.outcome === 'success' ? 'success' : 'error'} />
+                                {capitalize(a.outcome.replace(/_/g, ' '))}
+                                {a.status_code !== null ? <StatusCode code={a.status_code} /> : null}
+                                {a.failure_class ? (
+                                  <span className="mono text-caption text-muted">{a.failure_class}</span>
+                                ) : null}
+                              </span>
+                              {a.error_message ? (
+                                <span className="text-caption break-words text-muted">{a.error_message}</span>
                               ) : null}
                             </span>
                           </Td>

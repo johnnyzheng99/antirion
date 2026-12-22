@@ -136,6 +136,8 @@ pub(crate) struct ContentFact {
     /// Zero data retention applies.
     pub(crate) zdr: bool,
     pub(crate) request: Option<Value>,
+    /// The JSON body of the final attempt to the provider, when content logging applies.
+    pub(crate) upstream_request: Option<Value>,
     pub(crate) response: Option<Value>,
     /// The request's messages and the response's output, for span attributes.
     pub(crate) input_messages: Option<String>,
@@ -912,6 +914,18 @@ impl Draft {
                 })
                 .map(|m| bounded_text(&m.to_string(), max));
             r.content.request = Some(antirion_obs::record::body(bytes, parsed, max));
+        });
+    }
+
+    /// Records the final upstream JSON body of an attempt, when content logging applies.
+    pub(crate) fn upstream_request_content(&self, bytes: &[u8]) {
+        self.update(|r| {
+            if !r.content.enabled {
+                return;
+            }
+            let max = r.snap.obs.request_logs.max_body_bytes;
+            let parsed = serde_json::from_slice(bytes).ok().filter(|_| bytes.len() <= max);
+            r.content.upstream_request = Some(antirion_obs::record::body(bytes, parsed, max));
         });
     }
 

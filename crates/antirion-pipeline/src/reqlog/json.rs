@@ -62,6 +62,7 @@ impl Settled {
         };
         let content = (include_content && rec.content.enabled).then_some(ContentJson {
             request: rec.content.request.as_ref(),
+            upstream_request: rec.content.upstream_request.as_ref(),
             response: rec.content.response.as_ref(),
         });
         RecordJson {
@@ -268,6 +269,7 @@ struct StreamJson {
 #[derive(Serialize)]
 struct ContentJson<'a> {
     request: Option<&'a Value>,
+    upstream_request: Option<&'a Value>,
     response: Option<&'a Value>,
 }
 

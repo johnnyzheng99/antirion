@@ -449,6 +449,9 @@ async fn send(
             }
         },
     };
+    if content_type.as_ref().is_some_and(|ct| ct.as_bytes() == b"application/json") {
+        att.cx.log.upstream_request_content(body.contiguous().as_ref());
+    }
     let timers = &a.timers;
     let connect = match timers.deadline_at {
         Some(at) => timers.connect.min(at.saturating_duration_since(started)),

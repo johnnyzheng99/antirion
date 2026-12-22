@@ -18,7 +18,7 @@ import type { GuardrailSpec } from '@/features/safety/rules';
 
 import { useContentRetention } from '../hooks';
 import { countsInWords, examplePlaceholder, type PiiHandling, piiHandling, replacingRules } from '../pii';
-import { formatTtftWithTps, outputTokensPerSecond, ttftMs } from '../types';
+import { failureDetail, formatTtftWithTps, outputTokensPerSecond, ttftMs } from '../types';
 import { requestMessages, responseView, storedBody, type TranscriptMessage } from '../transcript';
 
 /** A block of code or JSON with copy and, optionally, a wrap switch. */
@@ -124,7 +124,7 @@ function KeyValues({ items, empty }: { items: [string, string][]; empty: string 
   );
 }
 
-type RequestPart = 'body' | 'headers' | 'params';
+type RequestPart = 'body' | 'upstream' | 'headers' | 'params';
 
 /** The request: its body with type, size, copy and wrap; the recorded headers; the query parameters. */
 export function RequestTab({ record }: { record: LogRecord }) {
@@ -132,6 +132,10 @@ export function RequestTab({ record }: { record: LogRecord }) {
   const [wrap, setWrap] = useState(true);
   const blocked = useContentBlock(record, 'request');
   const stored = storedBody(record.content?.request);
+  const upstream =
+    storedBody(
+      (record.content as { upstream_request?: { body?: unknown } } | null | undefined)?.upstream_request,
+    ) ?? null;
   const headers = Object.entries(record.request_headers).sort(([a], [b]) => a.localeCompare(b));
   const params = Object.entries(record.query ?? {}).sort(([a], [b]) => a.localeCompare(b));
   const type = record.request_headers['content-type'] || 'application/json';
@@ -143,7 +147,10 @@ export function RequestTab({ record }: { record: LogRecord }) {
         onChange={setPart}
         className="self-start"
         options={[
-          { value: 'body', label: 'Body' },
+          { value: 'body', label: 'App body' },
+          ...(upstream
+            ? [{ value: 'upstream' as const, label: 'Sent upstream' }]
+            : []),
           { value: 'headers', label: 'Headers', count: headers.length },
           { value: 'params', label: 'Params', count: params.length },
         ]}
@@ -170,6 +177,34 @@ export function RequestTab({ record }: { record: LogRecord }) {
               </Meta>
               {stored?.truncated ? <Truncated bytes={stored.bytes} /> : null}
               <CodeBlock value={stored?.body ?? null} label="Copy the body" wrap={wrap} />
+            </div>
+          ))
+        : null}
+      {part === 'upstream'
+        ? (blocked ?? (
+            <div>
+              <Meta>
+                <Badge mono>{type}</Badge>
+                <span className="mono text-muted">After routing and translation</span>
+                {record.upstream_model ? (
+                  <span className="mono">
+                    model → {record.upstream_model}
+                  </span>
+                ) : null}
+                {upstream?.bytes !== null && upstream?.bytes !== undefined ? (
+                  <span className="mono">{formatBytes(upstream.bytes)}</span>
+                ) : null}
+                <button
+                  type="button"
+                  aria-pressed={!wrap}
+                  onClick={() => setWrap(!wrap)}
+                  className="ml-auto rounded-xs text-caption text-muted hover:text-fg"
+                >
+                  {wrap ? 'No wrap' : 'Wrap lines'}
+                </button>
+              </Meta>
+              {upstream?.truncated ? <Truncated bytes={upstream.bytes} /> : null}
+              <CodeBlock value={upstream?.body ?? null} label="Copy the upstream body" wrap={wrap} />
             </div>
           ))
         : null}
@@ -423,11 +458,23 @@ export function ResponseTab({ record }: { record: LogRecord }) {
       ) : null}
     </Meta>
   );
-  if (blocked)
+  const { upstreamBody } = failureDetail(record);
+  if (blocked && !upstreamBody)
     return (
       <div>
         {meta}
         {blocked}
+      </div>
+    );
+  if (blocked && upstreamBody)
+    return (
+      <div className="flex flex-col gap-3">
+        {meta}
+        {blocked}
+        <div>
+          <p className="mb-2 text-caption text-muted">What the provider returned on the failed attempt</p>
+          <CodeBlock value={upstreamBody} label="Copy the provider error" />
+        </div>
       </div>
     );
   const readable = view.error !== null || view.messages.length > 0;

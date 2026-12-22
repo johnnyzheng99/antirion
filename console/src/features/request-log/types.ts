@@ -911,3 +911,24 @@ export function paramValue(v: unknown): string {
   if (v === null) return 'not set';
   return JSON.stringify(v);
 }
+
+/** The last attempt that did not succeed, when there was one. */
+export function lastFailedAttempt(record: LogRecord) {
+  for (let i = record.attempts.length - 1; i >= 0; i -= 1) {
+    const a = record.attempts[i];
+    if (a && a.outcome !== 'success') return a;
+  }
+  return null;
+}
+
+/** The best error text the record carries: the gateway's message, then an attempt's. */
+export function failureDetail(record: LogRecord): {
+  message: string | null;
+  upstreamBody: string | null;
+} {
+  const attempt = lastFailedAttempt(record);
+  return {
+    message: record.error_message ?? attempt?.error_message ?? null,
+    upstreamBody: attempt?.error_body ?? null,
+  };
+}

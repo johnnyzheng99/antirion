@@ -324,6 +324,10 @@ async fn speech_and_transcription_requests_are_logged_without_their_audio() {
         "{record}"
     );
     assert_eq!(
+        record["content"]["upstream_request"]["body"]["model"], "up",
+        "{record}"
+    );
+    assert_eq!(
         record["content"]["response"]["body"],
         json!({"content_type": "audio/wav", "bytes": 16, "omitted": true}),
         "{record}"

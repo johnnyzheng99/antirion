@@ -86,6 +86,8 @@ impl Ctx {
     pub(crate) fn error_for(&self, err: &GatewayError, rpc_id: Option<&serde_json::Value>) -> Response<Body> {
         self.log.record_error(err);
         let rendered = antirion_error::render(err, self.envelope, &self.request_id, rpc_id);
+        self.log
+            .response_content(rendered.body.as_ref());
         let mut resp = Response::new(full(rendered.body));
         *resp.status_mut() = rendered.status;
         *resp.headers_mut() = rendered.headers;
