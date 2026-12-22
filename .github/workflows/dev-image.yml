@@ -1,5 +1,7 @@
 # Pushes a linux/amd64 image to ghcr.io for dev tags (vX.Y.Z-dev.N). Use on k3s nodes that run amd64.
 # Tags the image with the git tag and :latest.
+# GHCR pushes need repo secret GHCR_TOKEN (classic PAT with write:packages) when the container package
+# was not created by this repo's workflows — grant Write under the package's Actions access, or use PAT.
 name: dev-image
 
 permissions:
@@ -35,8 +37,8 @@ jobs:
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Build and push (linux/amd64)
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
