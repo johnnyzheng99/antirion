@@ -50,8 +50,8 @@ export function readout(run: Run): Readout {
       output,
       cost: costUsd(r),
       latency: latencyMs(r),
-      ttft: run.input.stream ? ttftMs(r) : null,
-      tps: run.input.stream ? outputTokensPerSecond(r, { output }) : null,
+      ttft: ttftMs(r),
+      tps: outputTokensPerSecond(r, { output }),
       recorded: true,
     };
   }
@@ -59,18 +59,22 @@ export function readout(run: Run): Readout {
   const output = run.answer.usage.output;
   const ttft = run.input.stream && run.firstAt !== null ? run.firstAt - run.startedAt : null;
   const endedAt = run.endedAt;
+  const latency = endedAt !== null ? endedAt - run.startedAt : null;
   const tps =
-    run.input.stream && ttft !== null && endedAt !== null && output != null && output > 0
+    output != null && output > 0 && latency !== null && latency > 0
       ? (() => {
-          const generating = endedAt - run.firstAt!;
-          return generating > 0 ? output / (generating / 1000) : null;
+          if (run.input.stream && ttft !== null && endedAt !== null) {
+            const generating = endedAt - run.firstAt!;
+            return generating > 0 ? output / (generating / 1000) : null;
+          }
+          return output / (latency / 1000);
         })()
       : null;
   return {
     input: run.answer.usage.input,
     output,
     cost: cost !== undefined && Number.isFinite(Number(cost)) ? Number(cost) : null,
-    latency: endedAt !== null ? endedAt - run.startedAt : null,
+    latency,
     ttft,
     tps,
     recorded: false,

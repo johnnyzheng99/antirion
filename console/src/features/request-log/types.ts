@@ -119,8 +119,9 @@ export function ttftMs(r: LogRecord): number | null {
 }
 
 /**
- * Output tokens per second after the first token: from `timing.tpot_ms` when the gateway measured
- * it, otherwise `output / (total_ms − ttft_ms)`.
+ * Output tokens per second: from `timing.tpot_ms` when the gateway measured it, else
+ * `output / (total_ms − ttft_ms)` for streams, or `output / total_ms` when there is no TTFT
+ * (non-streaming completions — end-to-end throughput, not post-first-token speed).
  */
 export function outputTokensPerSecond(
   r: LogRecord,
@@ -131,12 +132,18 @@ export function outputTokensPerSecond(
   const tpot = num(r.timing.tpot_ms);
   if (tpot !== null && tpot > 0) return 1000 / tpot;
   const total = latencyMs(r);
-  if (total === null) return null;
+  if (total === null || total <= 0) return null;
   const ttft = ttftMs(r);
   const generating = ttft !== null ? total - ttft : total;
   if (generating <= 0) return null;
-  if (ttft === null && r.stream === null) return null;
   return output / (generating / 1000);
+}
+
+/** Total latency with tok/s when it can be derived. */
+export function formatLatencyWithTps(total: number | null, tps: number | null | undefined): string {
+  const base = formatLatency(total);
+  const speed = formatOutputTps(tps);
+  return speed ? `${base} · ${speed}` : base;
 }
 
 /** Rounded tok/s for inline display, or null when it cannot be computed. */

@@ -33,6 +33,7 @@ import {
   paramChanges,
   paramValue,
   protocolCall,
+  formatOutputTps,
   formatTtftWithTps,
   failureDetail,
   outputTokensPerSecond,
@@ -636,10 +637,19 @@ export function LogDrawer({
                       ...(r.usage.input_cache_read
                         ? [{ label: 'Cached input tokens', value: formatTokens(r.usage.input_cache_read) }]
                         : []),
-                      {
-                        label: 'Time to first token',
-                        value: formatTtftWithTps(ttftMs(r), outputTokensPerSecond(r)),
-                      },
+                      ...((): { label: string; value: string }[] => {
+                        const ttft = ttftMs(r);
+                        const tps = outputTokensPerSecond(r);
+                        if (ttft !== null) {
+                          return [
+                            { label: 'Time to first token', value: formatTtftWithTps(ttft, tps) },
+                          ];
+                        }
+                        const speed = formatOutputTps(tps);
+                        return speed
+                          ? [{ label: 'Output speed', value: `${speed} over total latency` }]
+                          : [{ label: 'Time to first token', value: '—' }];
+                      })(),
                       ...(money(cost?.auxiliary)
                         ? [
                             {

@@ -27,6 +27,8 @@ import {
   type LogSort,
   promptPreview,
   protocolCall,
+  formatLatencyWithTps,
+  formatOutputTps,
   formatTtftWithTps,
   outputTokensPerSecond,
   ttftMs,
@@ -109,6 +111,7 @@ function RequestCards({ records, selectedId, onSelect }: LogTableProps) {
     <ul aria-label="Requests" className="flex flex-col">
       {records.map((r) => {
         const latency = latencyMs(r);
+        const tps = outputTokensPerSecond(r);
         return (
           <li key={r.id}>
             <button
@@ -135,7 +138,7 @@ function RequestCards({ records, selectedId, onSelect }: LogTableProps) {
                     latency !== null && latency > SLOW_MS ? 'text-warn' : 'text-fg',
                   )}
                 >
-                  {formatLatency(latency)}
+                  {formatLatencyWithTps(latency, tps)}
                 </span>
               </span>
               <span className="flex items-center gap-2 text-caption text-muted">
@@ -267,7 +270,7 @@ export function LogTable(props: LogTableProps) {
         return (
           <Td key={id} numeric>
             <span className={latency !== null && latency > SLOW_MS ? 'text-warn' : undefined}>
-              {formatLatency(latency)}
+              {ttft !== null ? formatLatency(latency) : formatLatencyWithTps(latency, tps)}
             </span>
             {ttft !== null && !ttftColumn ? (
               <span className="ml-1.5 text-caption text-dim">
@@ -279,7 +282,15 @@ export function LogTable(props: LogTableProps) {
       case 'ttft':
         return (
           <Td key={id} numeric>
-            {ttft !== null ? formatTtftWithTps(ttft, tps) : <span className="text-dim">—</span>}
+            {ttft !== null ? (
+              formatTtftWithTps(ttft, tps)
+            ) : formatOutputTps(tps) ? (
+              <span className="text-dim" title="No first-token time; speed is over total latency">
+                {formatOutputTps(tps)}
+              </span>
+            ) : (
+              <span className="text-dim">—</span>
+            )}
           </Td>
         );
       case 'cost':

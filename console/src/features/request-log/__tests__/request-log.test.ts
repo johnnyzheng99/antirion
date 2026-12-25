@@ -53,8 +53,9 @@ describe('output tokens per second', () => {
     expect(outputTokensPerSecond(r)).toBe(40);
   });
 
-  it('is null when the request was not streamed', () => {
-    expect(outputTokensPerSecond(record('u', 200, 500, { usage: { input: 1, output: 10 } }))).toBeNull();
+  it('uses total latency when the request was not streamed', () => {
+    const r = record('u', 200, 500, { usage: { input: 1, output: 10 } });
+    expect(outputTokensPerSecond(r)).toBe(20);
   });
 });
 
