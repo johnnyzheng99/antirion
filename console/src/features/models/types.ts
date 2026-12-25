@@ -25,6 +25,8 @@ export interface ModelView {
   enabled: boolean;
   lifecycle: Lifecycle;
   tier: string | null;
+  /** Routing weight within the tier; omitted in config defaults to 1. */
+  tierWeight: number;
   leaves: string[];
   providers: string[];
   upstream: string[];
@@ -104,6 +106,7 @@ export function toModelView(
     enabled: model.spec.enabled !== false,
     lifecycle: model.spec.lifecycle?.state ?? 'ga',
     tier: model.spec.tier ?? null,
+    tierWeight: effectiveTierWeight(model.spec),
     leaves,
     providers: [...new Set(deps.map((d) => d.spec.provider))],
     upstream: [...new Set(deps.map((d) => d.spec.model))],
@@ -231,9 +234,20 @@ export const STATUS_TONE: Record<ModelStatus, 'success' | 'info' | 'warn' | 'neu
   off: 'error',
 };
 
+/** The tier weight used for routing when `tier_weight` is omitted from the model spec. */
+export function effectiveTierWeight(spec: { tier_weight?: number | null }): number {
+  const w = spec.tier_weight;
+  return typeof w === 'number' && Number.isFinite(w) ? w : 1;
+}
+
 /** "balanced" → "Balanced"; custom tier names keep their spelling after the first letter. */
 export function tierLabel(tier: string): string {
   return tier.charAt(0).toUpperCase() + tier.slice(1).replace(/[_-]/g, ' ');
+}
+
+/** Tier badge on the model list, e.g. "Balanced [4]". */
+export function tierBadgeLabel(tier: string, weight: number): string {
+  return `${tierLabel(tier)} [${weight}]`;
 }
 
 /** Models/Routing tab order: exact names first, then narrower wildcards, catch-all `*` last (matches resolve). */

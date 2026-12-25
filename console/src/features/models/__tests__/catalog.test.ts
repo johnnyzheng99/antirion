@@ -269,6 +269,22 @@ describe('filters and activity', () => {
       filterModels(views, { ...EMPTY_MODEL_FILTERS, sort: 'p95' }, measures, () => null).map((v) => v.name),
     ).toEqual(['b', 'a']);
     expect(toModelFilters({ ...MODEL_FILTER_DEFAULTS, sort: 'bogus' }).sort).toBe('name');
+    expect(toModelFilters({ ...MODEL_FILTER_DEFAULTS, sort: 'alias' }).sort).toBe('alias');
+    const aliasViews = [
+      toModelView(
+        { name: 'm-z', spec: { target: 'z-dep', aliases: { zebra: {} } }, metadata: meta } as ModelResource,
+        deps,
+        new Map(),
+      ),
+      toModelView(
+        { name: 'm-a', spec: { target: 'a-dep', aliases: { alpha: {} } }, metadata: meta } as ModelResource,
+        deps,
+        new Map(),
+      ),
+    ];
+    expect(
+      filterModels(aliasViews, { ...EMPTY_MODEL_FILTERS, sort: 'alias' }, null, () => null).map((v) => v.name),
+    ).toEqual(['m-a', 'm-z']);
   });
   it('describes catalog changes in words', () => {
     const entry = (over: Partial<AuditEntry>): AuditEntry => ({

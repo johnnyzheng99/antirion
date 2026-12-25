@@ -65,6 +65,7 @@ import {
   statusOf,
   STATUS_LABEL,
   STATUS_TONE,
+  tierBadgeLabel,
   tierLabel,
 } from '../types';
 import { ActivityTab } from './activity-tab';
@@ -178,7 +179,7 @@ function ModelRow({ view, starred, defaults }: { view: ModelView; starred: boole
             </Tooltip>
           ) : null}
           {status !== 'available' ? <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge> : null}
-          {view.tier ? <Badge>{tierLabel(view.tier)}</Badge> : null}
+          {view.tier ? <Badge>{tierBadgeLabel(view.tier, view.tierWeight)}</Badge> : null}
         </span>
         {usage && usage.daily.length > 1 ? (
           <Sparkline values={usage.daily} label={`${view.name} daily requests`} className="w-24" />
@@ -481,6 +482,7 @@ export function ModelsScreen() {
                     onChange={(v) => url.set({ sort: v })}
                     options={[
                       { value: 'name', label: 'Sort by name' },
+                      { value: 'alias', label: 'Sort by alias' },
                       { value: 'requests', label: 'Most requests' },
                       { value: 'spend', label: 'Most spend' },
                       { value: 'p95', label: 'Lowest p95 latency' },

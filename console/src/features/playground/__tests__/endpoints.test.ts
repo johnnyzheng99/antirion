@@ -27,6 +27,7 @@ function view(partial: Partial<ModelView> & Pick<ModelView, 'name'>): ModelView 
     enabled: true,
     lifecycle: 'ga',
     tier: null,
+    tierWeight: 1,
     leaves: [],
     providers: [],
     upstream: [],

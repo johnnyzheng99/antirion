@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useScopedHref } from '@/components/layout/url-sync';
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +27,24 @@ interface AliasRow {
   requests: number | null;
 }
 
+type AliasSort = 'alias' | 'model' | 'requests';
+
+function sortAliasRows(rows: AliasRow[], sort: AliasSort, dir: 'asc' | 'desc'): AliasRow[] {
+  const sign = dir === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    if (sort === 'requests') {
+      const av = a.requests ?? -1;
+      const bv = b.requests ?? -1;
+      if (av !== bv) return sign * (av - bv);
+      return a.alias.localeCompare(b.alias);
+    }
+    const left = sort === 'model' ? a.model : a.alias;
+    const right = sort === 'model' ? b.model : b.alias;
+    const cmp = left.localeCompare(right);
+    return cmp !== 0 ? sign * cmp : a.alias.localeCompare(b.alias);
+  });
+}
+
 /** Every alias across the catalog, with its Model, owner and 30-day requests; added, edited and removed here. */
 export function AliasesTab({
   views,
@@ -43,16 +61,27 @@ export function AliasesTab({
     | { kind: 'remove'; model: string; alias: string }
     | null
   >(null);
-  const rows: AliasRow[] = views.flatMap((v) =>
-    Object.entries(v.model.spec.aliases ?? {}).map(([alias, a]) => ({
-      alias,
-      model: v.name,
-      description: a.description ?? '',
-      owner: a.owner ?? '',
-      params: paramCount(a.params),
-      requests: requested ? (requested.get(alias) ?? 0) : null,
-    })),
-  );
+  const [sort, setSort] = useState<{ key: AliasSort; dir: 'asc' | 'desc' }>({
+    key: 'alias',
+    dir: 'asc',
+  });
+  const toggleSort = (key: AliasSort) =>
+    setSort((s) =>
+      s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
+    );
+  const rows = useMemo(() => {
+    const raw: AliasRow[] = views.flatMap((v) =>
+      Object.entries(v.model.spec.aliases ?? {}).map(([alias, a]) => ({
+        alias,
+        model: v.name,
+        description: a.description ?? '',
+        owner: a.owner ?? '',
+        params: paramCount(a.params),
+        requests: requested ? (requested.get(alias) ?? 0) : null,
+      })),
+    );
+    return sortAliasRows(raw, sort.key, sort.dir);
+  }, [views, requested, sort]);
   return (
     <>
       <Section
@@ -105,11 +134,21 @@ export function AliasesTab({
             <Table label="Aliases">
               <thead>
                 <tr>
-                  <Th>Alias</Th>
-                  <Th>Model</Th>
+                  <Th sort={sort.key === 'alias' ? sort.dir : null} onSort={() => toggleSort('alias')}>
+                    Alias
+                  </Th>
+                  <Th sort={sort.key === 'model' ? sort.dir : null} onSort={() => toggleSort('model')}>
+                    Model
+                  </Th>
                   <Th>Owner</Th>
                   <Th>Description</Th>
-                  <Th numeric>Requests, 30 days</Th>
+                  <Th
+                    numeric
+                    sort={sort.key === 'requests' ? sort.dir : null}
+                    onSort={() => toggleSort('requests')}
+                  >
+                    Requests, 30 days
+                  </Th>
                   {canEdit ? (
                     <Th className="w-12">
                       <span className="sr-only">Actions</span>

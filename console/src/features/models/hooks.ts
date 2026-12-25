@@ -116,7 +116,7 @@ export function useModelViews(): ModelView[] {
   );
 }
 
-export type ModelSort = 'name' | 'requests' | 'spend' | 'p95' | 'output_price';
+export type ModelSort = 'name' | 'alias' | 'requests' | 'spend' | 'p95' | 'output_price';
 export type StateFilter = Lifecycle | 'enabled' | 'disabled';
 
 /** The list's filters, as they are kept in the URL (`model` is the selected Model, not a filter). */
@@ -150,7 +150,17 @@ export const EMPTY_MODEL_FILTERS: ModelFilters = {
   sort: 'name',
 };
 
-const SORTS: ModelSort[] = ['name', 'requests', 'spend', 'p95', 'output_price'];
+const SORTS: ModelSort[] = ['name', 'alias', 'requests', 'spend', 'p95', 'output_price'];
+
+function compareByAlias(a: ModelView, b: ModelView): number {
+  const aa = a.aliases[0] ?? '';
+  const ab = b.aliases[0] ?? '';
+  if (!aa && !ab) return a.name.localeCompare(b.name);
+  if (!aa) return 1;
+  if (!ab) return -1;
+  const byAlias = aa.localeCompare(ab);
+  return byAlias !== 0 ? byAlias : a.name.localeCompare(b.name);
+}
 
 /** The URL's filter values as typed filters (an unknown sort falls back to name). */
 export function toModelFilters(f: typeof MODEL_FILTER_DEFAULTS): ModelFilters {
@@ -223,7 +233,9 @@ export function filterModels(
     if (f.sort === 'output_price') return outputPrice(v) ?? Number.MAX_SAFE_INTEGER;
     return 0;
   };
-  return f.sort === 'name' ? out : [...out].sort((a, b) => by(a) - by(b));
+  if (f.sort === 'name') return [...out].sort((a, b) => a.name.localeCompare(b.name));
+  if (f.sort === 'alias') return [...out].sort(compareByAlias);
+  return [...out].sort((a, b) => by(a) - by(b));
 }
 
 /** The effective price of a deployment: undefined while unknown, null when the catalog has none. */
