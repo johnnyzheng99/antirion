@@ -927,6 +927,9 @@
             "realtime": {
               "$ref": "#/$defs/EndpointToggle"
             },
+            "speech_stream": {
+              "$ref": "#/$defs/EndpointToggle"
+            },
             "messages": {
               "$ref": "#/$defs/EndpointToggle"
             },

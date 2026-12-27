@@ -53,6 +53,8 @@ pub enum UpstreamOp<'a> {
     BedrockRerank,
     /// The Realtime WebSocket endpoint, opened with `GET` and an upgrade.
     Realtime,
+    /// CosyVoice-style speech stream (`/audio/speech/stream`), opened with `GET` and an upgrade.
+    SpeechStream,
 }
 
 impl UpstreamOp<'_> {
@@ -63,6 +65,7 @@ impl UpstreamOp<'_> {
             UpstreamOp::GeminiEmbed { .. } | UpstreamOp::VertexPredict | UpstreamOp::CohereEmbed => "embed",
             UpstreamOp::CohereRerank | UpstreamOp::BedrockRerank => "rerank",
             UpstreamOp::Realtime => "realtime",
+            UpstreamOp::SpeechStream => "speech",
             _ => "generate",
         }
     }
@@ -433,6 +436,9 @@ impl DeploymentRt {
             },
             (k, UpstreamOp::Realtime) if k.openai_family() => {
                 ("/realtime".to_owned(), vec![("model", self.model.clone())])
+            }
+            (k, UpstreamOp::SpeechStream) if k.openai_family() => {
+                ("/audio/speech/stream".to_owned(), Vec::new())
             }
             _ => return Err(BuildError::Unsupported),
         })
@@ -1213,6 +1219,10 @@ mod tests {
                 .build_request(call(UpstreamOp::Realtime, false, b"{}", &rid))
                 .err(),
             Some(BuildError::Unsupported)
+        );
+        assert_eq!(
+            uri("o", UpstreamOp::SpeechStream),
+            "http://h/o/v1/audio/speech/stream"
         );
     }
 }

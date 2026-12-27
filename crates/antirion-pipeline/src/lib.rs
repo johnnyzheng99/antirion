@@ -88,6 +88,7 @@ mod policy;
 mod postcommit;
 mod provider_call;
 mod realtime;
+mod speech_stream;
 mod reasoning;
 mod relay;
 mod reqlog;
@@ -458,6 +459,7 @@ async fn serve_endpoint(
                     Kind::Files => files::serve(cx, parts, incoming, &endpoint, &authed).await,
                     Kind::Batches => batches::serve(cx, parts, incoming, &endpoint, &authed).await,
                     Kind::Realtime => realtime::serve(cx, parts, &endpoint, &authed).await,
+                    Kind::SpeechStream => speech_stream::serve(cx, parts, &endpoint, &authed).await,
                     Kind::ResponsesSocket => socket::serve(cx, parts, &endpoint).await,
                     Kind::Feedback => feedback::serve(cx, parts, incoming, &authed.key).await,
                     Kind::Mcp | Kind::A2a | Kind::McpMetadata => {

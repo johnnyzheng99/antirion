@@ -58,6 +58,8 @@ pub enum Kind {
     Batches,
     /// The Realtime WebSocket endpoint.
     Realtime,
+    /// CosyVoice-style TTS stream (`GET /v1/audio/speech/stream` with an upgrade).
+    SpeechStream,
     /// Responses events over a WebSocket (`GET /v1/responses` with an upgrade).
     ResponsesSocket,
     /// `POST /v1/feedback`: feedback on one of the caller's request-log records.
@@ -421,6 +423,19 @@ pub fn match_endpoint(method: &Method, raw_path: &str) -> Matched {
                 Dialect::OpenAiImages,
                 Some("/images/generations"),
             )),
+        ),
+        ["v1", "audio", "speech", "stream"] => (
+            GET,
+            Some(Endpoint {
+                id: "speech_stream",
+                family: "audio",
+                dialect: Dialect::OpenAiAudio,
+                kind: Kind::SpeechStream,
+                upstream_path: Some("/audio/speech/stream"),
+                path_param: None,
+                custom_path: None,
+                action: None,
+            }),
         ),
         ["v1", "audio", op @ ("speech" | "transcriptions" | "translations")] => {
             let upstream = match *op {
@@ -948,6 +963,10 @@ mod tests {
             Some("/images/variations")
         );
         assert_eq!(found(Method::GET, "/v1/realtime").kind, Kind::Realtime);
+        assert_eq!(
+            found(Method::GET, "/v1/audio/speech/stream").kind,
+            Kind::SpeechStream
+        );
         let details = found(Method::POST, "/v1/audio/transcriptions/details");
         assert_eq!(
             (details.id, details.upstream()),

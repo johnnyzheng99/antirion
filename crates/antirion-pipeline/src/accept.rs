@@ -176,7 +176,9 @@ pub(crate) fn run(cx: &Ctx, parts: &Parts) -> Accepted {
     };
     if matches!(
         endpoint.kind,
-        antirion_dialects::Kind::Realtime | antirion_dialects::Kind::ResponsesSocket
+        antirion_dialects::Kind::Realtime
+            | antirion_dialects::Kind::SpeechStream
+            | antirion_dialects::Kind::ResponsesSocket
     ) && let Some(origin) = cx.origin.as_deref()
         && !cx
             .snap
@@ -391,6 +393,7 @@ mod tests {
             ],
         ),
         ("realtime", &[(Method::GET, "/v1/realtime")]),
+        ("speech_stream", &[(Method::GET, "/v1/audio/speech/stream")]),
         ("messages", &[(Method::POST, "/v1/messages")]),
         ("count_tokens", &[(Method::POST, "/v1/messages/count_tokens")]),
         (
