@@ -7,6 +7,7 @@ import type { ProviderResource } from '@/lib/api/types';
 /** Playground endpoint ids and their data-plane paths (kept in sync with `crates/antirion-admin/src/playground.rs`). */
 export type Endpoint =
   | 'chat_completions'
+  | 'vision'
   | 'responses'
   | 'messages'
   | 'embeddings'
@@ -18,6 +19,7 @@ export type Endpoint =
 
 export const ENDPOINTS: { value: Endpoint; label: string; path: string }[] = [
   { value: 'chat_completions', label: 'Chat', path: '/v1/chat/completions' },
+  { value: 'vision', label: 'Vision', path: '/v1/chat/completions' },
   { value: 'responses', label: 'Responses', path: '/v1/responses' },
   { value: 'messages', label: 'Messages', path: '/v1/messages' },
   { value: 'embeddings', label: 'Embeddings', path: '/v1/embeddings' },
@@ -41,7 +43,12 @@ export function endpointOfPath(path: string | null | undefined): Endpoint | null
 
 /** Endpoints that use the chat-style form (system, turns, parameters). */
 export function endpointUsesChatForm(endpoint: Endpoint): boolean {
-  return endpoint === 'chat_completions' || endpoint === 'responses' || endpoint === 'messages';
+  return (
+    endpoint === 'chat_completions' ||
+    endpoint === 'vision' ||
+    endpoint === 'responses' ||
+    endpoint === 'messages'
+  );
 }
 
 /** Whether the playground offers streaming for this endpoint. */

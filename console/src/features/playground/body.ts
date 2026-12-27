@@ -44,6 +44,9 @@ export interface Composer {
   /** Speech-to-text (uploaded file, base64 without a data-URL prefix) */
   audioFileName: string;
   audioFileBase64: string;
+  /** Vision (image + prompt on chat completions) */
+  visionImageName: string;
+  visionImageBase64: string;
   /** Text-to-speech reference clip for voice-cloning style models (optional, base64). */
   speechRefFileName: string;
   speechRefFileBase64: string;
@@ -69,6 +72,31 @@ const RERANK_SAMPLE_DOCUMENTS = [
   'Embeddings turn text into vectors for semantic search. Similar passages score higher in cosine distance.',
   'Provider credentials are tested with a minimal upstream call or a models list when the deployment is not named.',
 ].join('\n');
+
+/** A 1×1 PNG for vision samples (base64, no data-URL prefix). */
+export const VISION_SAMPLE_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+const VISION_SAMPLE_PROMPT = 'What is shown in this image? Answer in one short sentence.';
+
+/** Sample image and prompt for the Vision endpoint. */
+export function visionSamples(): Pick<Composer, 'visionImageName' | 'visionImageBase64' | 'turns'> {
+  return {
+    visionImageName: 'sample.png',
+    visionImageBase64: VISION_SAMPLE_PNG,
+    turns: [{ role: 'user', text: VISION_SAMPLE_PROMPT }],
+  };
+}
+
+function visionFieldsEmpty(c: Composer): boolean {
+  return !c.visionImageBase64 && !c.turns[0]?.text.trim();
+}
+
+/** Fills a sample image and prompt when switching to Vision with empty fields. */
+export function withVisionSamplesIfEmpty(c: Composer): Composer {
+  if (c.endpoint !== 'vision' || !visionFieldsEmpty(c)) return c;
+  return { ...c, ...visionSamples() };
+}
 
 /** Sample rerank query, documents and top_n for trying the rerank endpoint in the playground. */
 export function rerankSamples(): Pick<Composer, 'rerankQuery' | 'rerankDocuments' | 'rerankTopN'> {
@@ -104,6 +132,8 @@ export function emptyComposer(endpoint: Endpoint = 'chat_completions', model = '
     ...(rerank ? rerankSamples() : { rerankQuery: '', rerankDocuments: '', rerankTopN: '' }),
     audioFileName: '',
     audioFileBase64: '',
+    visionImageName: '',
+    visionImageBase64: '',
     speechRefFileName: '',
     speechRefFileBase64: '',
     decisionState: 'Describe the situation to decide on.',
@@ -184,6 +214,10 @@ export function composerErrors(c: Composer): Partial<Record<keyof Composer, stri
       if (!c.rerankQuery.trim()) errors.rerankQuery = 'Enter a query.';
       if (lines(c.rerankDocuments).length === 0) errors.rerankDocuments = 'Enter at least one document.';
       return errors;
+    case 'vision':
+      if (!c.visionImageBase64) errors.visionImageBase64 = 'Choose an image.';
+      if (!c.turns[0]?.text.trim()) errors.turns = 'Write what to ask about the image.';
+      return errors;
     case 'decisions': {
       if (!c.decisionState.trim()) errors.decisionState = 'Enter a state to evaluate.';
       if (!c.decisionQuestions.trim()) errors.decisionQuestions = 'Enter the questions JSON.';
@@ -211,7 +245,8 @@ export function composerErrors(c: Composer): Partial<Record<keyof Composer, stri
     errors.maxTokens = 'Enter a whole number of tokens.';
   if (c.endpoint === 'messages' && !c.maxTokens.trim()) errors.maxTokens = 'Messages needs a maximum.';
   if (lines(c.stop).length > 4) errors.stop = 'Up to four stop sequences.';
-  if (!c.turns.some((t) => t.text.trim())) errors.turns = 'Write a message to send.';
+  if (c.endpoint !== 'vision' && !c.turns.some((t) => t.text.trim()))
+    errors.turns = 'Write a message to send.';
   return errors;
 }
 
@@ -256,6 +291,28 @@ export function buildBody(c: Composer): Json {
       model: decisionModelSelector(c.model),
       state: parseJsonOrText(c.decisionState),
       questions: JSON.parse(c.decisionQuestions) as Json,
+    };
+  }
+  if (c.endpoint === 'vision') {
+    const prompt = c.turns[0]?.text.trim() || VISION_SAMPLE_PROMPT;
+    const max = num(c.maxTokens);
+    return {
+      model: c.model,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            {
+              type: 'image_url',
+              image_url: {
+                url: `data:image/png;base64,${c.visionImageBase64}`,
+              },
+            },
+          ],
+        },
+      ],
+      ...(max !== null ? { max_tokens: max } : { max_tokens: 256 }),
     };
   }
   const turns = c.turns.filter((t) => t.text.trim()).map((t) => ({ role: t.role, content: t.text }));
@@ -334,6 +391,34 @@ export function parseBody(endpoint: Endpoint, body: unknown): { composer: Compos
     const docs = body.documents;
     if (Array.isArray(docs) && docs.every((d) => typeof d === 'string')) c.rerankDocuments = docs.join('\n');
     c.rerankTopN = numberText(body.top_n);
+  } else if (endpoint === 'vision') {
+    const messages = body.messages;
+    if (Array.isArray(messages) && messages.length > 0 && isObject(messages[0])) {
+      const content = messages[0].content;
+      if (typeof content === 'string') c.turns = [{ role: 'user', text: content }];
+      else if (Array.isArray(content)) {
+        let prompt = '';
+        let ok = true;
+        for (const part of content) {
+          if (!isObject(part)) {
+            ok = false;
+            break;
+          }
+          if (part.type === 'text' && typeof part.text === 'string') prompt = part.text;
+          if (part.type === 'image_url' && isObject(part.image_url) && typeof part.image_url.url === 'string') {
+            const url = part.image_url.url;
+            const comma = url.indexOf(',');
+            if (url.startsWith('data:') && comma !== -1) {
+              c.visionImageBase64 = url.slice(comma + 1);
+              c.visionImageName = 'image';
+            } else ok = false;
+          }
+        }
+        c.turns = [{ role: 'user', text: prompt }];
+        return { composer: c, exact: ok };
+      }
+    }
+    return { composer: c, exact: false };
   } else if (endpoint === 'decisions') {
     const state = body.state;
     if (typeof state === 'string') c.decisionState = state;

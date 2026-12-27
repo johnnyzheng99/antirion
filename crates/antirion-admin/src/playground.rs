@@ -57,6 +57,7 @@ fn settings(call: &Call) -> Settings {
 /// The data-plane path of an endpoint name, and the name of a logged endpoint path.
 const ENDPOINTS: &[(&str, &str)] = &[
     ("chat_completions", "/v1/chat/completions"),
+    ("vision", "/v1/chat/completions"),
     ("responses", "/v1/responses"),
     ("messages", "/v1/messages"),
     ("embeddings", "/v1/embeddings"),
@@ -347,8 +348,8 @@ pub(crate) async fn playground_send(call: &Call) -> Result<Response, AdminError>
         .ok_or_else(|| AdminError::invalid_parameter("endpoint is required"))?;
     let path = path_of(endpoint).ok_or_else(|| {
         AdminError::invalid_parameter(
-            "endpoint must be one of chat_completions, responses, messages, embeddings, speech, \
-             transcriptions, rerank, decisions, or systemone",
+            "endpoint must be one of chat_completions, vision, responses, messages, embeddings, \
+             speech, transcriptions, rerank, decisions, or systemone",
         )
     })?;
     let body = m

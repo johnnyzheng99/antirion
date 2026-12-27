@@ -48,6 +48,7 @@ export const OPERATION_LABEL: Record<OperationClass, string> = {
 /** Playground endpoint ids → operation classes (kept in sync with `playground/endpoints.ts`). */
 export const ENDPOINT_OPERATIONS: Record<string, OperationClass[]> = {
   chat_completions: ['generate'],
+  vision: ['vision'],
   responses: ['generate'],
   messages: ['generate'],
   embeddings: ['embed'],
