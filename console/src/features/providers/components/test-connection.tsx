@@ -69,6 +69,12 @@ export function TestConnection({
           ) : null}
         </div>
       </div>
+      {!busy && result?.ok && result.warning ? (
+        <p role="status" className="flex items-start gap-1.5 text-ui text-warn">
+          <Icon name="alertCircle" size={16} className="mt-px shrink-0" />
+          {result.warning}
+        </p>
+      ) : null}
       {!busy && result && !result.ok ? (
         <div className="flex flex-col gap-1.5">
           <p role="alert" className="flex items-start gap-1.5 text-ui text-error">

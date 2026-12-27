@@ -5891,6 +5891,7 @@ export interface components {
             status_code: number | null;
             latency_ms: number;
             error: string | null;
+            warning?: string | null;
             models: components["schemas"]["ProviderModel"][] | null;
             tested_at: components["schemas"]["Timestamp"];
             upstream_request_id?: string | null;

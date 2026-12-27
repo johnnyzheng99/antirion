@@ -31,8 +31,9 @@ const SECRET_HINT = 'Stored encrypted and never shown again. A reference such as
 
 /**
  * "Add provider": the provider's type, a name, where its API is and how the gateway signs in to
- * it. The credential is write-only; the gateway keeps it encrypted. It saves only once a test of
- * exactly these values passed, and keeps the models the test listed for the Add model form.
+ * it. The credential is write-only; the gateway keeps it encrypted. It saves once a test of exactly
+ * these values passed (including when the provider has no model list but a minimal call succeeds),
+ * and keeps any models the test listed for the Add model form.
  */
 export function AddProviderDrawer({
   open,

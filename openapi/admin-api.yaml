@@ -22826,6 +22826,11 @@ components:
             - string
             - 'null'
           description: Why the test failed, scrubbed of the provider's secrets.
+        warning:
+          type:
+            - string
+            - 'null'
+          description: Non-fatal note when `ok` is true, such as no model list but a minimal call succeeded.
         models:
           oneOf:
             - type: array

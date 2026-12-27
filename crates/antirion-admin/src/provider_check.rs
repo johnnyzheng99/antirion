@@ -434,6 +434,8 @@ struct Tested {
     status: Option<u16>,
     latency_ms: f64,
     error: Option<String>,
+    /// Set when the credential passed a minimal call but `GET /models` (or equivalent) did not.
+    warning: Option<String>,
     models: Option<Vec<Listed>>,
     upstream_id: Option<String>,
     at: UtcMicros,
@@ -522,6 +524,7 @@ async fn run(
         status: None,
         latency_ms: 0.0,
         error: None,
+        warning: None,
         models: None,
         upstream_id: None,
         at: call.rt.now(),
@@ -539,8 +542,31 @@ async fn run(
                     t.models = Some(models);
                 }
                 Err(f) => {
-                    t.ok = f.status.is_some_and(|s| (200..300).contains(&s));
-                    t.error = (!t.ok).then_some(f.message);
+                    let owned = probe_deployment(call, p, saved);
+                    let (answer, _, completion) = Box::pin(minimal_call(call, &owned, key)).await;
+                    t.method = TestMethod::MinimalCall;
+                    match answer {
+                        Err(f2) => {
+                            t.ok = false;
+                            t.error = Some(f2.message);
+                        }
+                        Ok(a) => {
+                            t.status = Some(a.status);
+                            t.upstream_id.clone_from(&a.upstream_id);
+                            t.ok = (200..300).contains(&a.status);
+                            if t.ok {
+                                t.warning = Some(format!(
+                                    "The provider does not expose a model list ({}). The credential still answered a minimal request.",
+                                    f.message
+                                ));
+                                if completion {
+                                    record_spend(call, &owned, usage_of(&a.body), true);
+                                }
+                            } else {
+                                t.error = Some(rejected(&a, p).message);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -629,6 +655,7 @@ fn result_json(p: &ProviderRt, t: &Tested) -> Value {
         "status_code": t.status,
         "latency_ms": t.latency_ms,
         "error": t.error,
+        "warning": t.warning,
         "models": models,
         "tested_at": t.at.to_rfc3339_seconds(),
         "upstream_request_id": t.upstream_id,

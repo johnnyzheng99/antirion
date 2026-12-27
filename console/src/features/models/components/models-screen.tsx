@@ -65,6 +65,7 @@ import {
   statusOf,
   STATUS_LABEL,
   STATUS_TONE,
+  modelListedInApi,
   tierBadgeLabel,
   tierLabel,
 } from '../types';
@@ -432,6 +433,25 @@ export function ModelsScreen() {
                     />
                   </div>
                 ) : null}
+                <div className="w-44 shrink-0">
+                  <Select
+                    aria-label="Listing on /v1/models"
+                    value={filters.listing}
+                    onChange={(v) => url.set({ listing: v })}
+                    emptyOption="All listings"
+                    options={[
+                      {
+                        value: 'listed',
+                        label: `Listed in /v1/models (${countListed((v) => modelListedInApi(v.model))})`,
+                      },
+                      {
+                        value: 'hidden',
+                        label: `Hidden from /v1/models (${countListed((v) => !modelListedInApi(v.model))})`,
+                      },
+                    ]}
+                    className="h-7"
+                  />
+                </div>
                 <div className="w-32 shrink-0">
                   <Select
                     aria-label="Tier"

@@ -18,6 +18,11 @@ export type Modality =
   | 'decisions'
   | 'other';
 
+/** Whether clients see this model on `GET /v1/models` (`visibility` is public or omitted). */
+export function modelListedInApi(model: Pick<ModelResource, 'spec'>): boolean {
+  return model.spec.visibility !== 'internal';
+}
+
 export interface ModelView {
   model: ModelResource;
   name: string;

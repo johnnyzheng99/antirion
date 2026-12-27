@@ -18,7 +18,14 @@ import { typeDefaultBaseUrls } from '@/features/providers/server-group';
 
 import { sumBuckets } from './catalog';
 import { useCatalog, useModels } from './store';
-import { type Lifecycle, type Modality, modalityMatchesFilter, type ModelView, toModelView } from './types';
+import {
+  type Lifecycle,
+  type Modality,
+  modalityMatchesFilter,
+  modelListedInApi,
+  type ModelView,
+  toModelView,
+} from './types';
 
 export function useModelsScreenData(): void {
   const fetch = useModels((s) => s.fetch);
@@ -118,6 +125,8 @@ export function useModelViews(): ModelView[] {
 
 export type ModelSort = 'name' | 'alias' | 'requests' | 'spend' | 'p95' | 'output_price';
 export type StateFilter = Lifecycle | 'enabled' | 'disabled';
+/** Filter by whether the model appears on the gateway's `GET /v1/models`. */
+export type ListingFilter = 'listed' | 'hidden';
 
 /** The list's filters, as they are kept in the URL (`model` is the selected Model, not a filter). */
 export const MODEL_FILTER_DEFAULTS = {
@@ -127,6 +136,7 @@ export const MODEL_FILTER_DEFAULTS = {
   tier: '',
   modality: '',
   label: [] as string[],
+  listing: '',
   sort: 'name',
 };
 
@@ -136,6 +146,7 @@ export interface ModelFilters {
   tier: string;
   modality: Modality | '';
   labels: string[];
+  listing: ListingFilter | '';
   query: string;
   sort: ModelSort;
 }
@@ -146,9 +157,12 @@ export const EMPTY_MODEL_FILTERS: ModelFilters = {
   tier: '',
   modality: '',
   labels: [],
+  listing: '',
   query: '',
   sort: 'name',
 };
+
+const LISTINGS: ListingFilter[] = ['listed', 'hidden'];
 
 const SORTS: ModelSort[] = ['name', 'alias', 'requests', 'spend', 'p95', 'output_price'];
 
@@ -170,6 +184,7 @@ export function toModelFilters(f: typeof MODEL_FILTER_DEFAULTS): ModelFilters {
     tier: f.tier,
     modality: f.modality as Modality | '',
     labels: f.label,
+    listing: LISTINGS.includes(f.listing as ListingFilter) ? (f.listing as ListingFilter) : '',
     query: f.q,
     sort: SORTS.includes(f.sort as ModelSort) ? (f.sort as ModelSort) : 'name',
   };
@@ -211,6 +226,8 @@ export function filterModels(
     if (f.tier && v.tier !== f.tier) return false;
     if (f.modality && !modalityMatchesFilter(v.operations, f.modality)) return false;
     if (f.labels.length > 0 && !f.labels.every((l) => (v.model.spec.labels ?? []).includes(l))) return false;
+    if (f.listing === 'listed' && !modelListedInApi(v.model)) return false;
+    if (f.listing === 'hidden' && modelListedInApi(v.model)) return false;
     if (f.states.length > 0 && !f.states.some((s) => hasState(v, s))) return false;
     if (!q) return true;
     const hay = [

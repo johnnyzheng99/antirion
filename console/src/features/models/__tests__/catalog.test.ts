@@ -23,7 +23,7 @@ import {
 import { applyModelEdit, fromModelSpec } from '../form';
 import { filterModels, EMPTY_MODEL_FILTERS, hasState, toModelFilters, MODEL_FILTER_DEFAULTS } from '../hooks';
 import { moveStep, newStep, stepsOf, withChain, withRoute } from '../tree';
-import { toModelView } from '../types';
+import { modelListedInApi, toModelView } from '../types';
 import { aliasNameError, withAlias, withoutAlias } from '../components/alias-dialog';
 import { migrationLines } from '../components/migration-panel';
 import { bucketOf, rebin } from '../components/model-usage';
@@ -248,6 +248,22 @@ describe('filters and activity', () => {
     const labels = [...new Set(listed.flatMap((v) => v.model.spec.labels ?? []))];
     expect(labels).toEqual(['public']);
     expect(views.flatMap((v) => v.model.spec.labels ?? []).filter((l) => l === 'public')).toHaveLength(2);
+  });
+
+  it('filters by visibility on GET /v1/models', () => {
+    const listed = model('pub', []);
+    listed.spec.visibility = 'public';
+    const hidden = model('hid', []);
+    hidden.spec.visibility = 'internal';
+    const views = [listed, hidden].map((m) => toModelView(m, deps, new Map()));
+    expect(modelListedInApi(listed)).toBe(true);
+    expect(modelListedInApi(hidden)).toBe(false);
+    expect(
+      filterModels(views, { ...EMPTY_MODEL_FILTERS, listing: 'listed' }, null, () => null).map((v) => v.name),
+    ).toEqual(['pub']);
+    expect(
+      filterModels(views, { ...EMPTY_MODEL_FILTERS, listing: 'hidden' }, null, () => null).map((v) => v.name),
+    ).toEqual(['hid']);
   });
 
   it('filters by modality and labels, and sorts by p95', () => {
