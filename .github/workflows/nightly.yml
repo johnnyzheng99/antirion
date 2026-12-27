@@ -30,6 +30,7 @@ jobs:
       - run: cargo audit
       - name: Open an issue on failure
         if: failure()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Nightly supply-chain check failed" --body "See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
@@ -90,6 +91,7 @@ jobs:
       issues: write
     steps:
       - name: Open an issue on a crash
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Nightly fuzzing found a crash" --body "See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
