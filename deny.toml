@@ -14,6 +14,9 @@ ignore = [
   # crypto-bigint 0.5 comes in through webauthn_rp's p256/p384 0.13 (no release moves to the fixed 0.7.6);
   # the gateway only verifies passkey assertions, so the integers it works on are public.
   { id = "RUSTSEC-2026-0387", reason = "crypto-bigint is used only for public-key ECDSA verification; expires 2027-01-24" },
+  # curve25519-dalek 4.x is pinned by webauthn_rp's ed25519-dalek 2.2 until that crate moves to 5.x; the optional AVX-512
+  # scalar-mult backend is not relied on for passkey verification.
+  { id = "RUSTSEC-2026-0620", reason = "ed25519-dalek via webauthn_rp only verifies public-key signatures; AVX-512 backend not relied on; expires 2027-06-30" },
 ]
 
 [licenses]

@@ -16,7 +16,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 http = { version = "1.5", default-features = false, features = ["std"] }
-serde_json = { version = "1.0.151", default-features = false, features = ["std", "preserve_order", "float_roundtrip"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std", "preserve_order", "float_roundtrip"] }
 antirion-config = { path = "../crates/antirion-config" }
 antirion-dialects = { path = "../crates/antirion-dialects" }
 antirion-egress = { path = "../crates/antirion-egress" }
