@@ -5751,7 +5751,7 @@ export interface components {
         };
         PlaygroundSend: {
             project: string;
-            endpoint: "chat_completions" | "responses" | "messages" | "embeddings" | "speech" | "transcriptions" | "rerank" | "decisions";
+            endpoint: "chat_completions" | "vision" | "responses" | "messages" | "embeddings" | "speech" | "transcriptions" | "rerank" | "decisions";
             body: Record<string, unknown>;
             stream?: boolean;
         };

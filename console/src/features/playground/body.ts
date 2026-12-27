@@ -245,8 +245,7 @@ export function composerErrors(c: Composer): Partial<Record<keyof Composer, stri
     errors.maxTokens = 'Enter a whole number of tokens.';
   if (c.endpoint === 'messages' && !c.maxTokens.trim()) errors.maxTokens = 'Messages needs a maximum.';
   if (lines(c.stop).length > 4) errors.stop = 'Up to four stop sequences.';
-  if (c.endpoint !== 'vision' && !c.turns.some((t) => t.text.trim()))
-    errors.turns = 'Write a message to send.';
+  if (!c.turns.some((t) => t.text.trim())) errors.turns = 'Write a message to send.';
   return errors;
 }
 

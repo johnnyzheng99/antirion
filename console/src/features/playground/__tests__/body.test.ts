@@ -8,13 +8,42 @@ import {
   emptyAssembled,
   emptyComposer,
   endpointOfPath,
+  VISION_SAMPLE_PNG,
   withRerankSamplesIfEmpty,
+  withVisionSamplesIfEmpty,
   parseBody,
   splitEvents,
   type StreamEvent,
 } from '../body';
 
 describe('playground bodies', () => {
+  it('fills vision samples when switching endpoint with empty image and prompt', () => {
+    const chat = emptyComposer('chat_completions', 'm');
+    const vision = withVisionSamplesIfEmpty({ ...chat, endpoint: 'vision' });
+    expect(vision.visionImageBase64).toBe(VISION_SAMPLE_PNG);
+    expect(vision.turns[0]?.text.length).toBeGreaterThan(0);
+    expect(withVisionSamplesIfEmpty({ ...vision, visionImageBase64: 'keep' }).visionImageBase64).toBe(
+      'keep',
+    );
+  });
+
+  it('builds a chat completion body with image_url for vision', () => {
+    const c = withVisionSamplesIfEmpty(emptyComposer('vision', 'gpt-4o'));
+    const body = buildBody(c);
+    expect(body.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: c.turns[0]?.text },
+          {
+            type: 'image_url',
+            image_url: { url: `data:image/png;base64,${VISION_SAMPLE_PNG}` },
+          },
+        ],
+      },
+    ]);
+  });
+
   it('fills rerank samples when switching endpoint with empty query and documents', () => {
     const chat = emptyComposer('chat_completions', 'm');
     const rerank = withRerankSamplesIfEmpty({ ...chat, endpoint: 'rerank' });

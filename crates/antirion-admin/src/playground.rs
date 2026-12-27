@@ -548,6 +548,7 @@ mod tests {
                 json!({"data": "[DONE]"})
             ]
         );
+        assert_eq!(path_of("vision"), Some("/v1/chat/completions"));
         assert_eq!(path_of("messages"), Some("/v1/messages"));
         assert_eq!(path_of("decisions"), Some("/v1/decisions"));
         assert_eq!(path_of("systemone"), Some("/v1/systemone"));

@@ -22391,6 +22391,7 @@ components:
         endpoint:
           enum:
             - chat_completions
+            - vision
             - responses
             - messages
             - embeddings

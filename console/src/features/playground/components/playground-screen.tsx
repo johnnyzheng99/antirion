@@ -23,6 +23,7 @@ import {
   composerErrors,
   emptyComposer,
   withRerankSamplesIfEmpty,
+  withVisionSamplesIfEmpty,
   endpointAllowsStream,
   endpointOfPath,
   endpointUsesChatForm,
@@ -88,8 +89,12 @@ interface Editor {
   jsonEdited: boolean;
 }
 
+function withEndpointSamples(c: Composer): Composer {
+  return withVisionSamplesIfEmpty(withRerankSamplesIfEmpty(c));
+}
+
 function editorOf(composer: Composer): Editor {
-  const c = withRerankSamplesIfEmpty(composer);
+  const c = withEndpointSamples(composer);
   return { composer: c, mode: 'form', json: pretty(buildBody(c)), jsonEdited: false };
 }
 
@@ -262,7 +267,7 @@ function Playground() {
 
   function setEndpoint(endpoint: Endpoint) {
     setComposer(
-      withRerankSamplesIfEmpty({
+      withEndpointSamples({
         ...composer,
         endpoint,
         model: defaultModelForEndpoint(views, endpoint, composer.model, capabilities, deployments),

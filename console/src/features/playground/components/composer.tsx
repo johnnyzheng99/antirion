@@ -185,6 +185,61 @@ export function ComposerForm({
       </Field>
     );
   }
+  if (value.endpoint === 'vision') {
+    const prompt = value.turns[0]?.text ?? '';
+    return (
+      <div className="flex flex-col gap-4">
+        <Field
+          label="Image"
+          hint="Sent as an image_url on a chat completion request."
+          error={errors.visionImageBase64}
+        >
+          <div>
+            <input
+              type="file"
+              accept="image/*"
+              aria-label="Vision image"
+              className="text-ui text-fg file:mr-3 file:rounded-control file:border-0 file:bg-raised file:px-3 file:py-1.5 file:text-ui"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) {
+                  onChange({ ...value, visionImageName: '', visionImageBase64: '' });
+                  return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const raw = typeof reader.result === 'string' ? reader.result : '';
+                  const base64 = raw.includes(',') ? (raw.split(',')[1] ?? '') : raw;
+                  onChange({ ...value, visionImageName: file.name, visionImageBase64: base64 });
+                };
+                reader.readAsDataURL(file);
+              }}
+            />
+            {value.visionImageName ? (
+              <p className="mt-1.5 text-caption text-muted">
+                Selected <span className="mono text-fg">{value.visionImageName}</span>
+              </p>
+            ) : null}
+          </div>
+        </Field>
+        <Field label="Prompt" error={errors.turns}>
+          <Textarea
+            rows={3}
+            aria-label="Vision prompt"
+            value={prompt}
+            placeholder="What should the model look for in the image?"
+            onChange={(e) =>
+              onChange({
+                ...value,
+                turns: [{ role: 'user', text: e.target.value }],
+              })
+            }
+            onKeyDown={submitOnModEnter}
+          />
+        </Field>
+      </div>
+    );
+  }
   if (value.endpoint === 'rerank') {
     return (
       <div className="flex flex-col gap-4">

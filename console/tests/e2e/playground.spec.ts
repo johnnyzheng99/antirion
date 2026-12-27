@@ -81,7 +81,12 @@ test.beforeAll(async ({ request }) => {
   });
   await call(request, 'POST', '/deployments', {
     name: `${model}-dep`,
-    spec: { provider, model: 'gpt-4o-mini', price: { input: '0.15', output: '0.60' } },
+    spec: {
+      provider,
+      model: 'gpt-4o-mini',
+      capabilities: { vision: true },
+      price: { input: '0.15', output: '0.60' },
+    },
   });
   await call(request, 'POST', '/models', { name: model, spec: { target: `${model}-dep` } });
   await call(request, 'PUT', '/settings/policies', {
@@ -123,6 +128,16 @@ test('the playground streams an answer, shows its record and opens it in the req
   const drawer = page.getByRole('dialog').filter({ has: page.getByRole('tab', { name: /Messages/ }) });
   await drawer.getByRole('tab', { name: /Messages/ }).click();
   await expect(drawer.getByText(prompt)).toBeVisible();
+});
+
+test('the playground sends a vision request on the Vision endpoint', async ({ signedIn: page }) => {
+  const visionPrompt = `Describe the image ${unique('v')}`;
+  await page.goto(`playground/?model=${model}&project=default`);
+  await page.getByRole('radio', { name: 'Vision' }).click();
+  await expect(page.getByText('sample.png')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Vision prompt' }).fill(visionPrompt);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText(WORDS.join(''))).toBeVisible({ timeout: 15_000 });
 });
 
 test('a logged request opens in the playground with its body, and Models offers it', async ({
